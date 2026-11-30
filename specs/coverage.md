@@ -68,7 +68,7 @@ Open rows: none (2026-11-22). This repo is a forkable template: no UI, no server
 - [x] R03 n/a: no scheduled job
 - [x] R04 n/a: no `Coolify` service
 - [x] R05 n/a: not deployed
-- [x] R06 n/a: WeAssist servers and sites only
+- [x] R06 n/a: driftwood-two servers and sites only
 - [x] R07 n/a: no daily check
 - [x] R08 n/a: not a server
 - [x] R09 n/a: not a server
