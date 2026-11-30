@@ -187,9 +187,16 @@ actions:
 
     - id: maintainability-on-push
       display_name: Refuse a push that adds maintainability debt (register B13)
+      # npm resolves to the safe-chain mise shim, which needs the mise env to find its version
       environment:
         - name: PATH
           value: ${env.PATH}
+        - name: MISE_GLOBAL_CONFIG_FILE
+          value: ${env.MISE_GLOBAL_CONFIG_FILE}
+        - name: LOCALAPPDATA
+          value: ${env.LOCALAPPDATA}
+        - name: PATHEXT
+          value: ${env.PATHEXT}
       run: sh -c '[ -f package.json ] || exit 0; npm run --silent maint'
       triggers:
         - git_hooks: [pre-push]
