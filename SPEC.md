@@ -75,10 +75,10 @@ before Trunk is in the picture, and calls `gitleaks` directly.
 
 `package.json` carries one `overrides` entry: `@trunkio/launcher` 1.3.4
 declares `tar ^6.2.0`, and `tar` 6.2.1 has twelve published advisories that
-`osv-scanner` correctly refuses to pass. The override forces `tar` 7, the
+`osv-scanner` correctly refuses to pass. The override forces `tar` 8, the
 launcher was smoke-tested against it (`npx trunk --version` runs), and
 Renovate keeps the override current. Delete the override when the launcher
-moves to `tar` 7 on its own.
+moves to `tar` 8 on its own.
 
 The old claim failed on two counts, and both are worth recording so nobody
 reinstates them. The scripts began `#!/bin/bash` and used `mapfile -d ''`, which
