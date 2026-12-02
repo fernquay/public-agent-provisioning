@@ -32,7 +32,8 @@
     "turbo": "2.11.13"
   },
   "overrides": {
-    "tar": "^7.5.22",
+    "tar": "^8.0.0",
+    "cross-spawn": "^7.1.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "js-yaml@>=5.0.0": "^5.4.1",
