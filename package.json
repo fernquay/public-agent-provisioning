@@ -10,12 +10,13 @@
   },
   "packageManager": "npm@12.2.3",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test tests/hooks.test.mjs tests/opencode-parity.test.mjs tests/rulesync.test.mjs && turbo run test:guards --output-logs=errors-only",
+    "test:guards": "node --test tests/git-guards.test.mjs",
     "lint": "trunk check --all",
     "docs": "vale sync && vale .",
     "install-skills": "rulesync install",
     "generate": "rulesync generate",
-    "verify": "rulesync install --frozen && rulesync generate --check && trunk check --all && vale sync && vale . && node --test",
+    "verify": "rulesync install --frozen && rulesync generate --check && trunk check --all && vale sync && vale . && npm test",
     "maint": "depcruise --config .dependency-cruiser.cjs tests && knip --no-progress && jscpd . --silent && eslint -c eslint.maint.config.mjs . --cache --cache-location node_modules/.cache/eslint-maint"
   },
   "devDependencies": {
@@ -27,7 +28,8 @@
     "globals": "17.14.0",
     "jscpd": "5.4.3",
     "knip": "6.49.0",
-    "rulesync": "16.14.0"
+    "rulesync": "16.14.0",
+    "turbo": "2.11.13"
   },
   "overrides": {
     "tar": "^7.5.22",

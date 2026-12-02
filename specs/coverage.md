@@ -33,7 +33,7 @@ Open rows: none (2026-11-22). This repo is a forkable template: no UI, no server
 - [x] T02 osv-scanner@2.5.1 in `.trunk/trunk.yaml`, run by `block-push-on-findings`; `osv-scanner.toml` ignores expire (2026-12-22, 2027-01-23) so each is re-read
 - [x] T03 `.trunk/trunk.yaml` action `block-push-on-opengrep`
 - [x] T04 n/a: no TypeScript web project
-- [x] T05 `tests/*.test.mjs` (`npm test`, 28 of 28 on 2026-11-22), run in the push gate by `npm run verify`
+- [x] T05 `tests/*.test.mjs` (`npm test`, 28 of 28 on 2026-11-22), run in the push gate by `npm run verify`; the slow git guards are cached by input hash through turbo (`turbo.json`)
 - [x] T06 n/a: no UI
 - [x] T07 n/a: no UI
 - [x] T08 n/a: no database
