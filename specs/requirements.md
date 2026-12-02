@@ -32,11 +32,11 @@ Needs: impl
 ### spec:deps.1
 `req~spec_deps.1~1`
 
-> The override forces `tar` 7, the launcher was smoke-tested against it (`npx trunk --version` runs), and Renovate keeps the override current.
+> The override forces `tar` 8, the launcher was smoke-tested against it (`npx trunk --version` runs), and Renovate keeps the override current.
 
 Comment:
 source: SPEC.md
-enforcer: repo:package.json#"tar": "\^7
+enforcer: repo:package.json#"tar": "\^8
 enforcer: repo:renovate.json
 enforcer: ext:Renovate opens a pull request for each override bump
 
@@ -47,7 +47,7 @@ Needs: impl
 ### spec:deps.2
 `req~spec_deps.2~1`
 
-> Delete the override when the launcher moves to `tar` 7 on its own.
+> Delete the override when the launcher moves to `tar` 8 on its own.
 
 Rationale:
 A future step: no check reads the launcher's own `tar` range, so the stale override is found when a Renovate pull request is read.
