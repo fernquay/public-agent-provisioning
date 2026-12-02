@@ -14,7 +14,8 @@ switch off.
 ## Run them
 
 ```bash
-npm test          # node --test
+npm test          # fast files, then the git guards through turbo (cached)
+npm run test:guards   # the git guards alone, always run
 ```
 
 Node 22 or later. No test framework is installed, because `node:test` has
@@ -112,6 +113,12 @@ two files, the two suites fail each other about half the time, with a Trunk
 filesystem error that reads like a guard bug and is not one. Suites inside a
 single file run in order, which is the property this needs. Keep new git guard
 pairs in this file rather than starting another one.
+
+The git guards take over a minute, so `npm test` runs them through turbo, which
+caches the pass by hash of their real inputs (`.trunk/trunk.yaml`, this file,
+`lib/` and `package-lock.json`, listed in `turbo.json`). Unchanged inputs replay
+the pass; a change to any of them reruns the real commit and push. A failure is
+never cached.
 
 ## What the suite never touches
 

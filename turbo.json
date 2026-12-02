@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "envMode": "loose",
+  "tasks": {
+    "test:guards": {
+      "inputs": [
+        ".trunk/trunk.yaml",
+        "tests/git-guards.test.mjs",
+        "tests/lib/**",
+        "package-lock.json"
+      ]
+    }
+  }
+}
