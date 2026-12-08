@@ -6,7 +6,7 @@ Open rows: none (2026-11-22). This repo is a forkable template: no UI, no server
 
 - [x] B01 SPEC.md (the single spec; new work changes it in the same commit)
 - [x] B02 SPEC.md: Purpose, What this is, Real dependencies, Locked decisions, Escape hatches, Invariants, Known gaps
-- [x] B03 n/a for private: PUBLIC by design, a template meant to be forked; secured settings hold: `gh api repos/markkennethbadilla/public-agent-provisioning/actions/permissions` says `enabled: false`, gitleaks blocks secrets on commit and push
+- [x] B03 n/a for private: PUBLIC by design, a template meant to be forked; secured settings hold: `gh api repos/fernquay/public-agent-provisioning/actions/permissions` says `enabled: false`, gitleaks blocks secrets on commit and push
 - [x] B04 PRIOR-ART.md names each maintained tool adopted and what it was compared with
 - [x] B05 exact versions in `package.json` and `package-lock.json`, Trunk tool pins in `.trunk/trunk.yaml`, `renovate.json` (oh-my-openagent pin included)
 - [x] B06 no secret in the tree; `.gitignore` ignores secret and key files; gitleaks gate (T01)
