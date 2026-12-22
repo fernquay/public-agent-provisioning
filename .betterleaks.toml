@@ -1,0 +1,7 @@
+# Passed with --config by lefthook.yml. rulesync.lock holds public sha256 integrity hashes that read as keys.
+prefilter = '''
+matchesAny(attributes.path, [`(^|/)rulesync\.lock$`])
+'''
+
+[extend]
+useDefault = true

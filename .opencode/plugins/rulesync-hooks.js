@@ -12,7 +12,7 @@ export const RulesyncHooksPlugin = async ({ $ }) => {
       {
         const __re = new RegExp("Write|Edit|MultiEdit|NotebookEdit");
         if (__re.test(input.tool)) {
-          await $`gitleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2`;
+          await $`betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2`;
         }
       }
       {

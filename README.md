@@ -16,11 +16,11 @@ stop gate keeps an agent from ending a turn with work still marked in
 progress.
 
 This repository contains **zero hand-rolled code**. Nothing here detects a
-secret, parses a payload, or installs a git hook. `gitleaks` detects, Trunk
+secret, parses a payload, or installs a git hook. `betterleaks` detects, `lefthook`
 installs, `rulesync` writes the agent config, and the pinned community skill
 packages are fetched from their own repositories. What lives here is
-configuration, documentation, and the tests that prove the configuration still
-refuses things.
+configuration, documentation, and the tests that prove the secret hook still
+refuses a key.
 
 ## The layers
 
@@ -31,43 +31,43 @@ refuses things.
 | Planning gate | `rulesync` registers it; the scripts are the pinned `planning-with-files` skill's own | on session start, on every prompt, and on every attempted stop | `.rulesync/hooks.jsonc` |
 | MCP tool servers | `rulesync` registers them; Google and iOfficeAI ship them | when the agent reaches for a browser or an Office file | `.rulesync/mcp.jsonc` |
 | OpenCode parity layer | `oh-my-openagent` 4.19.4, pinned as an OpenCode plugin | when OpenCode delegates, edits, or tries to stop early | `opencode.jsonc` (`plugin`), `.omo/omo.jsonc` |
-| Tool-call hook | `rulesync` registers it; the command IS `gitleaks` 8.30.1 | the instant before a file write runs | `.rulesync/hooks.jsonc` |
-| Git guards | Trunk 1.25.0 | on `git commit` and `git push` | `.trunk/trunk.yaml` |
-| Self-checks | `node:test`, Node standard library | on demand and on every pull request | `tests/` |
+| Tool-call hook | `rulesync` registers it; the command IS `betterleaks` | the instant before a file write runs | `.rulesync/hooks.jsonc` |
+| Git guards | `lefthook` running `betterleaks` | on `git commit` and `git push` | `lefthook.yml` |
+| Floor tests | `node:test`, Node standard library | before every push and on demand | `tests/` |
 
 Rules, skills, and MCP servers are what an agent reads and reaches for. The
-hook, the git guards, and the self-checks are what stop it whether or not it
+hook and the git guards are what stop it whether or not it
 read them.
 
 ```mermaid
 flowchart LR
-    A["Agent writes a file"] --> B["PreToolUse hook: gitleaks scans the payload"]
+    A["Agent writes a file"] --> B["PreToolUse hook: betterleaks scans the payload"]
     B -->|finding| X["exit 2, write refused"]
     B -->|clean| C["File lands on disk"]
     C --> D["git commit"]
-    D -->|gitleaks finds a key| Y["exit 1, commit refused"]
+    D -->|betterleaks finds a key| Y["exit 1, commit refused"]
     D -->|clean| E["git push"]
-    E --> F["pre-push gate: Trunk, Vale, drift check, node --test"]
+    E --> F["pre-push: betterleaks, drift check, floor tests"]
 ```
 
 ## Quickstart
 
-Three tools, each a one-line install:
+Each tool is a one-line install:
 
 | Tool | Windows | macOS | Linux |
 |---|---|---|---|
 | `git` | usually present | usually present | usually present |
 | Node 22 or later | `winget install OpenJS.NodeJS.LTS` | `brew install node` | your package manager |
-| `gitleaks` | `winget install Gitleaks.Gitleaks` | `brew install gitleaks` | single binary from [releases](https://github.com/gitleaks/gitleaks/releases) |
+| `betterleaks` and `lefthook` | install from the [betterleaks](https://github.com/betterleaks/betterleaks) and [lefthook](https://github.com/evilmartians/lefthook) releases or your package manager | `brew install betterleaks lefthook` | same releases |
 
 Then:
 
 ```bash
 git clone https://github.com/<your-fork>/public-agent-provisioning.git
 cd public-agent-provisioning
-npm install                # rulesync and the Trunk launcher, the only two dependencies
+npm install                # rulesync, the only dependency
 npx rulesync install       # fetch the 35 pinned community skills (rulesync.lock decides the versions)
-npx trunk git-hooks sync   # Trunk writes the pre-commit and pre-push hooks
+lefthook install           # writes the pre-commit and pre-push hooks
 ```
 
 Open the folder with any of the nine agents and it is provisioned. Nothing
@@ -97,15 +97,6 @@ git commit -m "quickstart proof"
 The commit is refused, `HEAD` does not move, and `leak.md` stays staged so no
 work is destroyed.
 
-```text
-leak.md:1:21
- 1:21  high  aws-access-token has detected secret for file leak.md.
-
-Checked 1 modified file
-1 new lint issue
-Commit blocked by git hook 'block-commit-on-findings'
-```
-
 Clean up before doing anything real.
 
 ```bash
@@ -114,27 +105,17 @@ rm leak.md
 ```
 
 The same scanner sits in front of the agent's own file writes, one step before
-git ever sees the content—and it is not a script, it is `gitleaks` itself,
+git ever sees the content—and it is not a script, it is `betterleaks` itself,
 reading the tool call's JSON payload from stdin. Feed it the payload an agent
 host sends and read the exit code:
 
 ```bash
 printf '{"tool_name":"Write","tool_input":{"file_path":"leak.md","content":"aws_access_key_id = %s%s%s"}}' \
-  AKIA 3XQZP7RB 2NLKWJ4C | gitleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2
+  AKIA 3XQZP7RB 2NLKWJ4C | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2
 echo "exit $?"
 ```
 
-```text
-Finding:     REDACTED
-Secret:      REDACTED
-RuleID:      aws-access-token
-Entropy:     4.121928
-...
-exit 2
-```
-
-The elided lines are gitleaks' own timestamped log output—scan size and
-`leaks found: 1`—which vary run to run.
+It prints the finding redacted, then `exit 2`.
 
 Exit code 2 is the only value an agent host reads as `stop, do not run this
 tool call`. The finding names the rule and never the secret, because that
@@ -149,10 +130,10 @@ message goes back into the agent's own transcript.
 | OpenCode plugin config, not generated | 1 | `.omo/omo.jsonc` |
 | Community skills, pinned and locked | 35 from 4 upstream packages | `rulesync.jsonc` (`sources`), `rulesync.lock` |
 | MCP tool servers | 2 | `.rulesync/mcp.jsonc` |
-| Guard code you own and maintain | **0 lines** |—|
+| Guard code you own and maintain | **0 lines** | |
 | Lines you are expected to change | 7, tagged **default**, carrying 9 values | `.rulesync/rules/overview.md` |
 | Example skills to replace with real ones | 2 | `.rulesync/skills/` |
-| Self-checks that run before every push | 28 | `tests/` |
+| Floor tests for the secret hook | 1 file | `tests/hooks.test.mjs` |
 
 The nine agents are Claude Code, OpenAI Codex CLI, Cursor, GitHub Copilot,
 Cline, `opencode`, Grok CLI, Google Antigravity CLI, and anything that reads
@@ -160,8 +141,7 @@ the plain `AGENTS.md` standard.
 
 Editing a generated file by hand is the one banned move. The `--check` mode of
 `rulesync` regenerates in memory, compares, and exits 1 on any change in
-meaning. The pre-push gate (`npm run verify`, wired in
-`.trunk/trunk.yaml`) runs it before every push.
+meaning. The pre-push job in `lefthook.yml` runs it.
 
 ## The MCP servers
 
@@ -206,8 +186,8 @@ yourself if you use Cline and want the servers.
   section.
 
 `npx rulesync install` resolves each pin to a commit and records per-skill
-integrity hashes in `rulesync.lock`, which is committed. The pre-push gate installs with
-`--frozen`, so what a fork gets is byte-for-byte what the lockfile names. Bump
+integrity hashes in `rulesync.lock`, which is committed. Install with
+`--frozen`, and what a fork gets is byte-for-byte what the lockfile names. Bump
 everything with `npx rulesync install --update`, then read the diff before
 committing it.
 
@@ -244,8 +224,7 @@ plan, so there is exactly one place a plan can live.
 
 The skill's own hook declarations (in its `SKILL.md` frontmatter) are
 stripped by `rulesync` on publish, which is why the registrations live in
-`.rulesync/hooks.jsonc`—and why `tests/hooks.test.mjs` asserts all three
-scripts stay wired. A planning system that silently degrades to decoration is
+`.rulesync/hooks.jsonc`. A planning system that silently degrades to decoration is
 the failure mode this layer exists to prevent.
 
 ## OpenCode gets the same harness
@@ -266,7 +245,7 @@ The configuration does two things, and the second is the one that matters:
 - **Disables** every plugin hook that duplicates a layer this repository
   already owns. The plugin's Claude Code hook bridge is off because
   `rulesync` already writes the same registrations into
-  `.opencode/plugins/rulesync-hooks.js`; on, every event would run `gitleaks`
+  `.opencode/plugins/rulesync-hooks.js`; on, every event would run `betterleaks`
   and the stop gate twice. Its todo hooks are off because the todo tools are
   refused and the plan lives in files. Its rules injector is off because
   OpenCode already reads `AGENTS.md`. Its update checker and startup toast are
@@ -278,37 +257,31 @@ agent inherits whatever `opencode.jsonc` or your OpenCode default names. To
 pin one per agent, add an `agents` block to `.omo/omo.jsonc` using a name from
 `opencode models`.
 
-`tests/opencode-parity.test.mjs` keeps the pin exact and the duplicate hooks
-disabled. Renovate bumps the pin through the same pull request path as every
+Renovate bumps the pin through the same pull request path as every
 other dependency.
 
 ## Supply chain posture
 
-Everything third-party is pinned, and the pins are enforced, not decorative:
+Everything third-party is pinned:
 
 - **Skills**: every source in `rulesync.jsonc` is pinned to a tag or a commit
-  SHA. A tag alone would not be protection—tags are mutable, and an attacker
-  who takes over an upstream repository can move one—so the committed
-  `rulesync.lock` records the resolved commit and a per-skill integrity hash,
-  and the pre-push gate installs with `--frozen`, which refuses anything that does not match
-  byte-for-byte. The lock is the boundary; the tag is the label.
-- **npm**: `package-lock.json` is committed, `npm ci` installs from it, and
-  `overrides` forces `tar@^7` under the Trunk launcher because its `tar` 6
-  transitive dependency carries known CVEs that `osv-scanner` blocks; the
-  MCP SDK, `js-yaml` and `smol-toml` overrides do the same for rulesync's
-  tree, and `osv-scanner.toml` lists the one CVE with no fixed release.
-- **Linters and scanners**: Trunk pins every tool version in
-  `.trunk/trunk.yaml`, including its own copy of `gitleaks` for the commit
-  and push gates.
-- **Updates are read, not trusted**: Renovate bumps pins continuously;
-  every update waits in a pull request for a person or a vetting agent to
-  read, because no CI runs on pull requests.
+  SHA, and the committed `rulesync.lock` records the resolved commit and a
+  per-skill integrity hash. `npx rulesync install --frozen` refuses anything
+  that does not match.
+- **npm**: `package-lock.json` is committed and `npm ci` installs from it.
+- **Updates are read, not trusted**: Renovate opens a pull request for each
+  bump, and a person or a vetting agent reads it.
 
-The runtime guards stack in depth: the `preToolUse` gitleaks scan stops a
-secret at the tool call, the Trunk commit and push gates stop it at git, the
-permission layer denies reads and writes of credential paths outright, and
-GitHub push protection is the remote-side backstop. Each layer's known gaps
-are listed honestly in `SPEC.md`, with what covers each one.
+The runtime guards stack: the `preToolUse` betterleaks scan stops a secret at
+the tool call, the lefthook commit and push jobs stop it at git, the
+permission layer denies reads and writes of credential paths, and GitHub push
+protection is the remote-side backstop. Known gaps are in `SPEC.md`.
+
+## Checks
+
+`lefthook.yml`: Betterleaks on staged files at commit; on push, Betterleaks on
+the pushed range, `rulesync generate --check`, and the floor tests
+(`npm test`, the secret hook). Run `lefthook install` once per clone.
 
 ## Fork it
 
@@ -329,68 +302,7 @@ are listed honestly in `SPEC.md`, with what covers each one.
 6. Loosen `.rulesync/permissions.jsonc`. The `bash` catch-all is `ask`, which is
    deliberately annoying on a first run. Add `allow` entries for the commands
    your stack runs constantly instead of flipping the catch-all.
-7. Run `npm run verify` before you trust any of it. That is
-   `rulesync install --frozen`, then `rulesync generate --check`, then
-   `trunk check --all`, then `vale .`, then `node --test`.
-
-## A maintained tool is not automatically a gate
-
-The self-check tier caught a real defect on its first run, in the wiring rather
-than in anybody's code.
-
-Trunk's stock pre-commit actions are declared `interactive: optional`. That
-includes `trufflehog-pre-commit`, whose own description reads `Don't allow
-secrets in commits`. They find the secret, print it, and then ask
-`Changes not currently passing checks. Continue anyway? (Y/n)`.
-
-With no terminal attached, the prompt answers itself, and the commit lands. No
-terminal attached describes every AI agent, every CI runner, and every editor
-that commits on your behalf.
-
-Reproduced on 2026-08-22 in a scratch repository running the stock
-`trunk-check-pre-commit` action with `gitleaks` enabled. `gitleaks` reported
-`aws-access-token has detected secret for file leak.md`, Trunk printed the
-prompt, `git commit` exited 0, `HEAD` moved, and the key is in the committed
-blob.
-
-The fix is six lines in `.trunk/trunk.yaml`, a custom action running
-`trunk check --ci`, which never prompts and exits non-zero on a finding. Both
-stock actions stay off.
-
-Adopting a maintained tool is the start of the job rather than the end of it,
-because a good tool's default configuration can still be a warning wearing a
-gate's name. The self-check tier is what tells you which one you got.
-
-## What this replaced
-
-This repository has deleted its own code twice.
-
-The first version shipped 3,649 lines of hand-written enforcement: a 690-line
-Python hook layer with 16 hand-written secret patterns, 504 lines of bash git
-hooks plus a 502-line installer, and a 152-line hand-rolled test runner. The
-rebuild deleted all of it in favour of `rulesync`, `gitleaks`, Trunk, and
-`node:test`, leaving one owned file: a 66-line Node wrapper that unwrapped the
-hook payload and handed the text to `gitleaks`.
-
-Then the wrapper went too. `gitleaks stdin` reads the raw JSON payload
-directly, its rules match the credential straight through the JSON escaping,
-and `--exit-code 2` speaks the hook contract without translation—verified
-against every tool in the matcher on 2026-08-23. The wrapper existed to pull
-four content fields out of the payload, and it shipped one silent bug doing it:
-`NotebookEdit` sat in its matcher while the script never read that tool's
-payload key, so every notebook write was allowed through until an adversarial
-test caught it. A scan that never selects fields cannot repeat that bug.
-
-| Layer | First version | Second version | Now |
-|---|---|---|---|
-| Rules | one hand-written `AGENTS.md`, 8 unresolved placeholders | `rulesync` writes 30 files from 5 sources | `rulesync` writes 1,209 files from 8 sources |
-| Skills | a folder no agent harness ever read | 2 examples | 35 pinned community skills + 2 examples |
-| MCP tools | none | none | 2 vendor-shipped servers |
-| Tool-call hook | 690 lines of Python | 66 lines of Node shelling to `gitleaks` | one line of config: `gitleaks` is the command |
-| Git guards | 504 lines of bash + 502-line installer | `trunk git-hooks sync` | `trunk git-hooks sync` |
-| Self-checks | 152-line hand-rolled runner | `node:test`, zero test dependencies | `node:test`, zero test dependencies |
-
-Executable guard logic went from 1,194 lines to 66 to **0**.
+7. Commit once before you trust any of it, so the hooks in `lefthook.yml` run.
 
 ## Prior art
 

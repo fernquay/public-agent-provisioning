@@ -62,7 +62,7 @@
       "git reset --hard*": "deny",
       "git clean -*": "deny",
 
-      // Bypassing the commit and push guards Trunk installs. If a guard is
+      // Bypassing the commit and push guards lefthook installs. If a guard is
       // wrong, fix the guard.
       "git commit *--no-verify*": "deny",
       "git push *--no-verify*": "deny",

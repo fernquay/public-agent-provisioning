@@ -1,0 +1,17 @@
+# Maintained checks only, run by lefthook. New clone: `npm ci`, then `lefthook install`.
+pre-commit:
+  jobs:
+    - name: betterleaks
+      run: betterleaks fs {staged_files} --config .betterleaks.toml --redact --no-banner
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: betterleaks
+      run: betterleaks git . --revision origin/main..HEAD --config .betterleaks.toml --redact --no-banner
+    - name: agent-files-drift
+      run: npx rulesync generate --check
+    - name: prose
+      run: vale sync && vale --minAlertLevel=error .
+    - name: floor-tests
+      run: npm test --silent

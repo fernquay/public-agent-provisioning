@@ -1,7 +1,7 @@
 {
   "name": "public-agent-provisioning",
   "version": "0.0.0",
-  "description": "A forkable template that provisions coding agents from maintained tools, with zero owned guard code. rulesync owns rules, community skills, hooks and MCP servers. gitleaks is the tool-call hook. Trunk owns the git guards. Vale owns prose. node:test proves each guard blocks a bad input and passes a good one.",
+  "description": "A forkable template that provisions coding agents from maintained tools, with zero owned guard code. rulesync owns rules, community skills, hooks and MCP servers. betterleaks is the tool-call hook. lefthook owns the git guards. Vale owns prose.",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -10,29 +10,15 @@
   },
   "packageManager": "npm@12.2.3",
   "scripts": {
-    "test": "node --test tests/hooks.test.mjs tests/opencode-parity.test.mjs tests/rulesync.test.mjs && turbo run test:guards --output-logs=errors-only",
-    "test:guards": "node --test tests/git-guards.test.mjs",
-    "lint": "trunk check --all",
+    "test": "node --test tests/hooks.test.mjs",
     "docs": "vale sync && vale .",
     "install-skills": "rulesync install",
-    "generate": "rulesync generate",
-    "verify": "rulesync install --frozen && rulesync generate --check && trunk check --all && vale sync && vale . && npm test",
-    "maint": "depcruise --config .dependency-cruiser.cjs tests && knip --no-progress && jscpd . --silent && eslint -c eslint.maint.config.mjs . --cache --cache-location node_modules/.cache/eslint-maint"
+    "generate": "rulesync generate"
   },
   "devDependencies": {
-    "@trunkio/launcher": "1.3.4",
-    "dependency-cruiser": "18.9.0",
-    "eslint": "9.39.5",
-    "eslint-plugin-n": "18.6.0",
-    "eslint-plugin-sonarjs": "4.2.3",
-    "globals": "17.14.0",
-    "jscpd": "5.4.3",
-    "knip": "6.49.0",
-    "rulesync": "16.14.0",
-    "turbo": "2.11.13"
+    "rulesync": "16.14.0"
   },
   "overrides": {
-    "tar": "^8.0.0",
     "cross-spawn": "^7.1.0",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",

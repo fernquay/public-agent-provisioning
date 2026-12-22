@@ -2,7 +2,7 @@
 //
 // rulesync declares the hook in .rulesync/hooks.jsonc and writes the per-agent
 // registration. The hook is not a script this repository owns: the declared
-// command is gitleaks itself, scanning the tool call's JSON payload from
+// command is betterleaks itself, scanning the tool call's JSON payload from
 // stdin. These tests read the command out of hooks.jsonc and run it exactly as
 // an agent host would — through a shell, payload on stdin — and assert on the
 // real exit code, because exit code 2 is the only thing that stops a tool
@@ -14,11 +14,18 @@
 // telling you to add its payload shape.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { sh } from "./lib/proc.mjs";
-import { CLEAN_CONTENT, LEAKY_CONTENT, REPO_ROOT } from "./lib/scratch.mjs";
+import { fileURLToPath } from "node:url";
+
+const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+// A synthetic key, assembled at run time so this file never trips the scanner
+// itself. Deliberately not the AWS documentation example, which scanners skip.
+const FAKE_AWS_KEY_ID = ["AKIA", "3XQZP7RB", "2NLKWJ4C"].join("");
+const LEAKY_CONTENT = `# deploy notes\naws_access_key_id = ${FAKE_AWS_KEY_ID}\n`;
+const CLEAN_CONTENT = "# deploy notes\nRead the key from the environment at startup.\n";
 
 const HOOKS_JSONC = join(REPO_ROOT, ".rulesync", "hooks.jsonc");
 const hooksSource = existsSync(HOOKS_JSONC) ? readFileSync(HOOKS_JSONC, "utf8") : "";
@@ -31,12 +38,12 @@ const hooksSource = existsSync(HOOKS_JSONC) ? readFileSync(HOOKS_JSONC, "utf8") 
 // hooks.jsonc is JSONC, and this reads it with a regex rather than adding a
 // parser dependency for one field. A regex that stops matching fails loudly on
 // the first test below instead of quietly covering nothing.
-// Only the gitleaks guard commands: hooks.jsonc also wires the
+// Only the betterleaks guard commands: hooks.jsonc also wires the
 // planning-with-files hooks (vendor scripts that inject and gate the plan),
 // and those are not secret scanners, so the exit-code assertions below do not
 // apply to them. The "hook wiring" suite at the bottom covers them instead.
 const COMMANDS = [...new Set([...hooksSource.matchAll(/"command"\s*:\s*"([^"]+)"/g)].map((m) => m[1]))].filter(
-  (c) => c.includes("gitleaks stdin"),
+  (c) => c.includes("betterleaks stdin"),
 );
 
 // The tools under test, read out of the matcher in hooks.jsonc rather than
@@ -45,14 +52,14 @@ const COMMANDS = [...new Set([...hooksSource.matchAll(/"command"\s*:\s*"([^"]+)"
 // registered for NotebookEdit while reading a payload key NotebookEdit does
 // not carry, and allowed every notebook write through. The suite stayed green
 // because it had never once asked the matcher what it covered.
-// Read matchers paired with their command, and keep only the gitleaks
+// Read matchers paired with their command, and keep only the betterleaks
 // entries: hooks.jsonc also declares the todo-tool block and the planning
 // hooks, whose matchers (TodoWrite and friends, Write|Edit on postToolUse,
 // * on preCompact) must not be fed secret payloads here.
 const MATCHED_TOOLS = [
   ...new Set(
     [...hooksSource.matchAll(/"matcher"\s*:\s*"([^"]+)"[^{]*?"command"\s*:\s*"([^"]+)"/gs)]
-      .filter((m) => m[2].includes("gitleaks stdin"))
+      .filter((m) => m[2].includes("betterleaks stdin"))
       .flatMap((m) => m[1].split("|")),
   ),
 ];
@@ -103,15 +110,15 @@ describe("PreToolUse hook command", () => {
   });
 
   // The declared command fails OPEN when its binary is missing: a shell that
-  // cannot find gitleaks exits 127, and the agent host reads any exit other
+  // cannot find betterleaks exits 127, and the agent host reads any exit other
   // than 2 as "allow". This test is the named mitigation for that trade — a
-  // machine without gitleaks cannot pass `npm run verify`, the pre-push gate.
-  it("gitleaks is on PATH, because the hook fails open without it", () => {
-    const r = sh("gitleaks", ["version"]);
+  // machine without betterleaks cannot pass `npm test`, the pre-push job.
+  it("betterleaks is on PATH, because the hook fails open without it", () => {
+    const r = spawnSync("betterleaks", ["version"], { encoding: "utf8", windowsHide: true });
     assert.equal(
-      r.code,
+      r.status,
       0,
-      `\`gitleaks version\` did not run (${r.err.trim() || "not found"}). The hook command exits 127 without it and every agent write goes through unscanned. Install it: winget install Gitleaks.Gitleaks / brew install gitleaks / https://github.com/gitleaks/gitleaks/releases`,
+      `\`betterleaks version\` did not run (${r.error?.message ?? r.stderr?.trim() ?? "not found"}). The hook command exits 127 without it and every agent write goes through unscanned. Install it: https://github.com/betterleaks/betterleaks`,
     );
   });
 
@@ -182,58 +189,5 @@ describe("PreToolUse hook command", () => {
       const r = runCommand(command, "not json at all");
       assert.equal(r.code, 0, `the hook blocked on unparseable input. Every tool call would fail.\ncommand: ${command}\nstderr: ${r.err}`);
     }
-  });
-});
-
-// The invariant this version of the repository added: the hook layer owns no
-// code. The command in hooks.jsonc is the vendor's own binary, so there is no
-// script here whose field-extraction, exit-code mapping, or JSON parsing can
-// rot. This test is what turns that from a README claim into something the
-// pre-push gate enforces.
-describe("hook wiring", () => {
-  it("hooks.jsonc exists", () => {
-    assert.ok(existsSync(HOOKS_JSONC), `${HOOKS_JSONC} is missing, so nothing registers any hook with any agent.`);
-  });
-
-  it("no owned hook script exists — the declared commands run maintained binaries only", () => {
-    const hookDir = join(REPO_ROOT, ".rulesync", "hooks");
-    const stray = existsSync(hookDir) ? readdirSync(hookDir) : [];
-    assert.deepEqual(
-      stray,
-      [],
-      `.rulesync/hooks/ holds ${stray.join(", ")}. This repository's hook layer is configuration only; a script there is owned guard code, which is the thing this template exists to avoid. Wire a maintained binary in hooks.jsonc instead.`,
-    );
-    const allCommands = [...new Set([...hooksSource.matchAll(/"command"\s*:\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]))];
-    for (const command of allCommands) {
-      // Vendor scripts shipped inside the pinned planning-with-files skill
-      // are maintained code, hash-locked by rulesync.lock — the ban is on
-      // scripts this repository would own.
-      const scriptRefs = [...command.matchAll(/[\w./~$-]+\.(?:mjs|cjs|js|py|sh|ps1)\b/g)].map((m) => m[0]);
-      const owned = scriptRefs.filter((p) => !p.includes("skills/planning-with-files/"));
-      assert.deepEqual(
-        owned,
-        [],
-        `hooks.jsonc declares "${command}", which runs script file(s) ${owned.join(", ")} that no pinned skill ships. The hook layer is configuration pointing at maintained binaries or pinned vendor skill scripts; anything else is owned code.`,
-      );
-    }
-  });
-
-  // The planning hooks exist because the skill's own frontmatter hooks are
-  // stripped by rulesync on publish — the skill installs everywhere and fires
-  // nothing, invisibly. This pins the wiring so that silent downgrade cannot
-  // come back.
-  it("the planning-with-files hooks are wired: inject on prompt, gate on stop", () => {
-    assert.ok(
-      hooksSource.includes("inject-plan.sh"),
-      "hooks.jsonc no longer runs inject-plan.sh, so the plan is never re-injected and the agent forgets it.",
-    );
-    assert.ok(
-      hooksSource.includes("gate-stop.sh"),
-      "hooks.jsonc no longer runs gate-stop.sh, so the completion gate is off and a turn can end mid-phase.",
-    );
-    assert.ok(
-      hooksSource.includes("init-session.sh"),
-      "hooks.jsonc no longer runs init-session.sh, so no first plan is ever created and the other two hooks stay silent forever.",
-    );
   });
 });

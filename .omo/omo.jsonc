@@ -26,9 +26,9 @@
     "disabled_hooks": [
       // Replays .claude/settings.json hooks onto OpenCode. rulesync already
       // writes the same registrations into .opencode/plugins/rulesync-hooks.js,
-      // so leaving this on runs gitleaks and the stop gate twice per event.
+      // so leaving this on runs betterleaks and the stop gate twice per event.
       "claude-code-hooks",
-      // Renovate bumps the pin and CI vets it. A startup check that nags for
+      // Renovate bumps the pin and a person reads it. A startup check that nags for
       // a newer version is a second, unvetted update path.
       "auto-update-checker",
       "startup-toast",

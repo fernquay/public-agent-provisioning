@@ -1,14 +1,3 @@
-# Trunk caches and downloaded tools. Trunk restores all of it from
-# .trunk/trunk.yaml, which is the only file in .trunk that is committed.
-# No trailing slashes: `trunk git-hooks sync` creates most of these as symlinks
-# into %LOCALAPPDATA%, and a trailing slash matches a directory but not a symlink.
-.trunk/out
-.trunk/actions
-.trunk/logs
-.trunk/notifications
-.trunk/plugins
-.trunk/tools
-
 # Curated skill copies fetched by `npx rulesync install` from the pinned
 # sources in rulesync.jsonc. rulesync.lock (committed) holds the resolved
 # commits and per-skill integrity hashes; the copies themselves are cache.
@@ -63,6 +52,3 @@ id_ed25519*
 .temp_deploy_key
 *.pfx
 *.p12
-
-# turbo task cache
-.turbo

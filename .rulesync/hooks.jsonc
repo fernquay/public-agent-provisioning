@@ -4,18 +4,11 @@
   // here is written into an agent's settings file by hand. Regenerate with
   // `npx rulesync generate`.
   //
-  // The command is gitleaks itself, unwrapped. The agent host pipes the tool
-  // call's JSON payload to the hook's stdin; gitleaks scans that raw JSON and
+  // The command is betterleaks itself, unwrapped. The agent host pipes the tool
+  // call's JSON payload to the hook's stdin; betterleaks scans that raw JSON and
   // exits 2 on a finding, which is the one exit code the host reads as "stop,
-  // do not run this tool call". The file content sits JSON-escaped inside the
-  // payload, and gitleaks' rules match straight through the escaping — a
-  // planted AWS key inside `content`, `new_string`, `new_source`, and
-  // `edits[].new_string` each exited 2 when this line was verified on
-  // 2026-08-23. Scanning the whole payload is what makes per-tool field
-  // extraction unnecessary, and it is why this repository's previous 66-line
-  // Node wrapper is deleted: the wrapper existed to pull those four fields
-  // out, and it once shipped silently ignoring one of them (NotebookEdit's
-  // new_source). A scan that never selects fields cannot repeat that bug.
+  // do not run this tool call". Scanning the whole payload is what makes
+  // per-tool field extraction unnecessary.
   //
   // Flag by flag:
   //   stdin          scan standard input instead of a git repository
@@ -29,40 +22,31 @@
   //   1>&2           findings print to stdout; the host shows the agent
   //                  stderr on a blocked call, so route them there
   //
-  // What happens when gitleaks is not installed: the shell exits 127, the
+  // What happens when betterleaks is not installed: the shell exits 127, the
   // host reads any exit other than 2 as "allow", and the write goes through
-  // unscanned. That is a real trade, and it is taken with eyes open: the
-  // commit gate in .trunk/trunk.yaml runs Trunk's own pinned gitleaks and
-  // still refuses to let a secret into history, and tests/hooks.test.mjs
-  // fails the suite when gitleaks is missing from PATH, so CI and
-  // `npm run verify` both name the gap before it matters. The alternative was
-  // a wrapper script that fails closed, and a wrapper script is owned code.
+  // unscanned. The commit and push jobs in lefthook.yml still refuse the
+  // secret, and tests/hooks.test.mjs fails when betterleaks is missing from
+  // PATH.
   //
   // One host is the known exception, and SPEC.md's Known gaps row carries it:
   // rulesync 16.14.0's generated OpenCode plugin runs this command WITHOUT
   // piping the tool payload into stdin, so on OpenCode the scan reads empty
-  // input and exits 0 — the registration is decorative there until rulesync
-  // fixes its OpenCode hook template, and a missing gitleaks makes that host
-  // fail closed rather than open (its runner throws on any non-zero exit).
-  // The commit gate is OpenCode's real secret gate meanwhile.
+  // input and exits 0. The commit job is OpenCode's real secret gate meanwhile.
   //
   // Path-free on purpose: the command names no file in this repository, so a
-  // fork never edits it. gitleaks installs are one line per platform:
-  //   winget install Gitleaks.Gitleaks     (Windows)
-  //   brew install gitleaks                (macOS)
-  //   https://github.com/gitleaks/gitleaks/releases (Linux, single binary)
+  // fork never edits it. Install: https://github.com/betterleaks/betterleaks
   "version": 1,
   "hooks": {
     "preToolUse": [
       {
         // Matches the file-writing tools only. Bash is left out deliberately:
-        // scanning every shell command costs a gitleaks spawn per command, and
-        // the commit-time gitleaks run under Trunk is the backstop for anything
+        // scanning every shell command costs a scanner spawn per command, and
+        // the commit-time betterleaks run is the backstop for anything
         // a shell redirect writes.
         "matcher": "Write|Edit|MultiEdit|NotebookEdit",
         "type": "command",
         "timeout": 15,
-        "command": "gitleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2",
+        "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2",
       },
       {
         // The native todo/plan tools, blocked. The plan lives in files
@@ -142,19 +126,19 @@
   // so rulesync drops the entry above for those two rather than silently
   // widening it. These override blocks put the same command back without a
   // matcher, which means it fires on every tool call there. That is cheap:
-  // gitleaks reads whatever payload arrives and exits 0 in milliseconds when
+  // betterleaks reads whatever payload arrives and exits 0 in milliseconds when
   // it holds no secret, which is every ordinary tool call.
   "copilot": {
     "hooks": {
       "preToolUse": [
-        { "type": "command", "timeout": 15, "command": "gitleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
+        { "type": "command", "timeout": 15, "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
       ],
     },
   },
   "cline": {
     "hooks": {
       "preToolUse": [
-        { "type": "command", "timeout": 15, "command": "gitleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
+        { "type": "command", "timeout": 15, "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
       ],
     },
   },

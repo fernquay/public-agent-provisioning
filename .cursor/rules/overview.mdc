@@ -46,13 +46,13 @@ under pressure. These four layers cannot.
 |---|---|---|---|
 | Rules | Every turn | rulesync | `.rulesync/rules/` |
 | Skills | On demand, by topic | rulesync, Anthropic Agent Skills format | `.rulesync/skills/` |
-| Tool-call hooks | Before a tool runs | rulesync hook registration, gitleaks detection | `.rulesync/hooks.jsonc` |
-| Git guards | On commit and push | Trunk running gitleaks, osv-scanner, shellcheck, git-diff-check | `.trunk/trunk.yaml` |
-| Self-checks | On demand and before every push | `node:test` from the Node standard library | `tests/` |
+| Tool-call hooks | Before a tool runs | rulesync hook registration, betterleaks detection | `.rulesync/hooks.jsonc` |
+| Git guards | On commit and push | lefthook running betterleaks | `lefthook.yml` |
+| Floor tests | Before every push | `node:test` from the Node standard library | `tests/` |
 
 A "hook" is a script the agent runs before it is allowed to use a tool. It can
 refuse the tool call outright. A "git guard" is the same idea at commit and
-push time, installed by `trunk git-hooks sync` rather than written by hand.
+push time, installed by `lefthook install` rather than written by hand.
 
 ## How to work
 
@@ -106,8 +106,7 @@ push time, installed by `trunk git-hooks sync` rather than written by hand.
 ## Gates
 
 10. **Every gate green before anything ships.** Order is lint, typecheck, test,
-   build (**default**). The mechanism is `trunk check` plus the `node:test`
-   suite, not this sentence.
+   build (**default**). The mechanism is `lefthook.yml`, not this sentence.
 11. **Never weaken or skip a gate. Fix the check instead.** A red gate blocks.
     It never downgrades to a warning that lets the change through anyway. A
     check that can be softened under deadline pressure was never a check. Do
