@@ -1,5 +1,7 @@
 # public-agent-provisioning
 
+This is a simplified starting point, not a full copy of a working setup.
+
 **One folder that provisions nine AI coding agents with rules, skills, tools,
 and guardrails—and every moving part is owned by maintained software, not by
 you.**
