@@ -59,13 +59,15 @@ Each tool is a one-line install:
 | `git` | usually present | usually present | usually present |
 | Node 22 or later | `winget install OpenJS.NodeJS.LTS` | `brew install node` | your package manager |
 | `betterleaks` and `lefthook` | install from the [betterleaks](https://github.com/betterleaks/betterleaks) and [lefthook](https://github.com/evilmartians/lefthook) releases or your package manager | `brew install betterleaks lefthook` | same releases |
+| `vale`, needed to push: the pre-push job checks the prose | `winget install errata-ai.Vale` | `brew install vale` | [releases](https://github.com/errata-ai/vale/releases) |
+| `osv-scanner`, needed to push a lockfile change | `winget install Google.OSVScanner` | `brew install osv-scanner` | [releases](https://github.com/google/osv-scanner/releases) |
 
 Then:
 
 ```bash
 git clone https://github.com/<your-fork>/public-agent-provisioning.git
 cd public-agent-provisioning
-npm install                # rulesync, the only dependency
+npm ci                     # rulesync and lefthook, at the locked versions
 npx rulesync install       # fetch the 35 pinned community skills (rulesync.lock decides the versions)
 lefthook install           # writes the pre-commit and pre-push hooks
 ```
@@ -279,9 +281,12 @@ protection is the remote-side backstop. Known gaps are in `SPEC.md`.
 
 ## Checks
 
-`lefthook.yml`: Betterleaks on staged files at commit; on push, Betterleaks on
-the pushed range, `rulesync generate --check`, and the floor tests
-(`npm test`, the secret hook). Run `lefthook install` once per clone.
+`lefthook.yml` adds three jobs to the
+[shared code checks](https://github.com/shared-code-checks/code-checks), which
+it reads at a pinned tag: `rulesync generate --check`, `vale`, and the floor
+tests (`npm test`, the secret hook). The shared list runs Betterleaks on staged
+files at commit and on the pushed commits, plus code and package checks on the
+files you changed. Run `lefthook install` once per clone.
 
 ## Fork it
 
