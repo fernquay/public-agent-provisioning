@@ -1,14 +1,12 @@
-# Maintained checks only, run by lefthook. New clone: `npm ci`, then `lefthook install`.
-pre-commit:
-  jobs:
-    - name: betterleaks
-      run: betterleaks fs {staged_files} --config .betterleaks.toml --redact --no-banner
+# Shared checks come from the list below; ours are the jobs it does not have. New clone: `npm ci`.
+remotes:
+  - git_url: https://github.com/shared-code-checks/code-checks
+    ref: v1.0.0
 
 pre-push:
-  parallel: true
   jobs:
-    - name: betterleaks
-      run: betterleaks git . --revision origin/main..HEAD --config .betterleaks.toml --redact --no-banner
+    - name: shared-checks
+      run: ls "$(git rev-parse --git-path info/lefthook-remotes)"/code-checks-*/lefthook.yml >/dev/null || { echo "Cannot read the shared code checks. Check the network, then run lefthook install"; exit 1; }
     - name: agent-files-drift
       run: npx rulesync generate --check
     - name: prose
