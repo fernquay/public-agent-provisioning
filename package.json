@@ -14,7 +14,7 @@
     "docs": "vale sync && vale .",
     "install-skills": "rulesync install",
     "generate": "rulesync generate",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install || exit 0"
   },
   "devDependencies": {
     "lefthook": "2.3.3",
