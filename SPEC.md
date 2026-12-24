@@ -57,9 +57,9 @@ gets patched by people who are paid to patch it.
 | Node 22 or later | `rulesync`, the floor tests | your own package manager |
 | `lefthook` | the git guards | your own package manager |
 | `betterleaks` on `PATH` | the tool-call hook and the git guards | your own package manager |
-| Vale | prose linting, on demand (`npm run docs`) | your own package manager |
+| Vale | prose linting, on every push and on demand (`npm run docs`) | your own package manager |
 | Chrome | the `chrome-devtools-mcp` server, when an agent uses it | your own package manager |
-| `oh-my-openagent` 4.19.4 | OpenCode only: orchestrator, background subagents, stop continuation, hash-anchored edits | pinned in `opencode.jsonc` (`plugin`); OpenCode fetches it on first start, `.omo/omo.jsonc` configures it |
+| `oh-my-openagent` | OpenCode only: orchestrator, background subagents, stop continuation, hash-anchored edits | pinned in `opencode.jsonc` (`plugin`); OpenCode fetches it on first start, `.omo/omo.jsonc` configures it |
 
 ## Locked decisions
 
@@ -80,7 +80,7 @@ extra steps, and it is the exact failure this repository exists to rule out.
 
 ### Generated files are committed, and the push job fails on drift
 
-The 1,209 files agents actually read are committed rather than generated at
+The files agents actually read are committed rather than generated at
 clone time, so a reader can see what an agent sees without installing
 anything. That
 choice makes hand-editing possible, so a job has to catch it.
@@ -92,13 +92,13 @@ checkout of the community skill files otherwise reads as drift.
 
 ### One source of truth for agent config
 
-`rulesync.jsonc` plus six files under `.rulesync/` produce all 1,209 generated
-files across 9 agents—rules, 37 skills, hook registrations, permissions, and
+`rulesync.jsonc` plus `.rulesync/` produce every generated
+file across 9 agents—rules, skills, hook registrations, permissions, and
 MCP server entries. Editing a generated file by hand is the banned move,
 because the edit survives only until the next generate and then vanishes with
 no error.
 
-The 35 community skills among those sources are pinned, not vendored.
+The community skills among those sources are pinned, not vendored.
 `rulesync.jsonc` names each skill and its source pin, `npx rulesync install`
 fetches them into a gitignored cache, and `rulesync.lock` records the resolved
 commit and a per-skill integrity hash. `rulesync install --frozen` refuses a pin
@@ -171,7 +171,7 @@ evidence.
 |---|---|---|
 | `delete: false` in `rulesync.jsonc` | Renaming a rule or a skill leaves the old generated copy on disk, and agents keep reading it | Run `npx rulesync generate --delete` after any rename |
 | The hook scans the whole tool-call payload, `old_string` included | An `Edit` that REMOVES a leaked secret from a file is blocked too, because the secret appears in the payload's `old_string` | Deliberate; safe by default. Add a `betterleaks:allow` comment on the line first, or delete the whole line in an editor rather than through the agent |
-| Nothing validates a path or link named in a document | A renamed file leaves dead references | Add `lychee` or `markdown-link-check` as a lefthook job |
+| A push checks links only in the documents it changes (shared checks, `lychee`) | Renaming a file leaves a dead reference in a document nobody touched | `lefthook run audit` lists the dead links of the whole repository |
 | The permission entries in `.rulesync/permissions.jsonc` have no test pair | The agent host enforces them, so nothing in this repository can invoke one and watch it refuse | No maintained runner exists for it. The drift check proves the entries reach every generated file, and the host is what acts on them |
 | rulesync 16.14.0's generated OpenCode plugin never pipes the payload into the hook command | OpenCode's registration runs `betterleaks stdin` against empty input, which exits 0, so on that one host the hook scans nothing—and if `betterleaks` is missing there it fails closed instead, blocking every matched call | An upstream fix in rulesync's OpenCode hook template. Until then the commit job is OpenCode's real secret gate, and this row is the honest label on the registration |
 

@@ -9,7 +9,7 @@ you.**
 Fork this repository, run four commands, and Claude Code, Codex CLI, Cursor,
 GitHub Copilot, Cline, OpenCode, Grok CLI, Google Antigravity CLI, and
 anything that reads the plain `AGENTS.md`
-standard all wake up with the same operating rules, 37 skills, two MCP tool
+standard all wake up with the same operating rules and skills, two MCP tool
 servers—MCP is the Model Context Protocol, the standard by which an agent
 calls external programs, here one that drives Chrome and one that edits Office
 files—a hook that refuses to write a credential into a file, git hooks
@@ -28,11 +28,11 @@ refuses a key.
 
 | Layer | Maintained owner | Fires | You edit |
 |---|---|---|---|
-| Rules, read every turn | `rulesync` 16.14.0 | every turn, unconditionally | `.rulesync/rules/overview.md` |
+| Rules, read every turn | `rulesync` | every turn, unconditionally | `.rulesync/rules/overview.md` |
 | Skills, read on demand | `rulesync`, pinned to four upstream skill packages | when a conversation matches a skill description | `rulesync.jsonc` (`sources`), `.rulesync/skills/` |
 | Planning gate | `rulesync` registers it; the scripts are the pinned `planning-with-files` skill's own | on session start, on every prompt, and on every attempted stop | `.rulesync/hooks.jsonc` |
 | MCP tool servers | `rulesync` registers them; Google and iOfficeAI ship them | when the agent reaches for a browser or an Office file | `.rulesync/mcp.jsonc` |
-| OpenCode parity layer | `oh-my-openagent` 4.19.4, pinned as an OpenCode plugin | when OpenCode delegates, edits, or tries to stop early | `opencode.jsonc` (`plugin`), `.omo/omo.jsonc` |
+| OpenCode parity layer | `oh-my-openagent`, pinned as an OpenCode plugin | when OpenCode delegates, edits, or tries to stop early | `opencode.jsonc` (`plugin`), `.omo/omo.jsonc` |
 | Tool-call hook | `rulesync` registers it; the command IS `betterleaks` | the instant before a file write runs | `.rulesync/hooks.jsonc` |
 | Git guards | `lefthook` running `betterleaks` | on `git commit` and `git push` | `lefthook.yml` |
 | Floor tests | `node:test`, Node standard library | before every push and on demand | `tests/` |
@@ -70,7 +70,7 @@ Then:
 git clone https://github.com/<your-fork>/public-agent-provisioning.git
 cd public-agent-provisioning
 npm ci                     # rulesync and lefthook, at the locked versions
-npx rulesync install       # fetch the 35 pinned community skills (rulesync.lock decides the versions)
+npx rulesync install       # fetch the pinned community skills (rulesync.lock decides the versions)
 lefthook install           # writes the pre-commit and pre-push hooks
 ```
 
@@ -129,10 +129,10 @@ message goes back into the agent's own transcript.
 
 | | Count | Where |
 |---|---|---|
-| Agent config files written for you | 1,209, across 9 agents | root `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, and `opencode.jsonc`, plus `.claude/`, `.cursor/`, `.codex/`, `.cline/`, `.clinerules/`, `.opencode/`, `.agents/`, `.grok/`, `.vscode/`, and `.github/` |
-| Source files that produce all 1,209 | 7 | `rulesync.jsonc` plus `.rulesync/` |
+| Agent config files written for you | across 9 agents | root `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, and `opencode.jsonc`, plus `.claude/`, `.cursor/`, `.codex/`, `.cline/`, `.clinerules/`, `.opencode/`, `.agents/`, `.grok/`, `.vscode/`, and `.github/` |
+| Source files that produce them | | `rulesync.jsonc` plus `.rulesync/` |
 | OpenCode plugin config, not generated | 1 | `.omo/omo.jsonc` |
-| Community skills, pinned and locked | 35 from 4 upstream packages | `rulesync.jsonc` (`sources`), `rulesync.lock` |
+| Community skills, pinned and locked | from 4 upstream packages | `rulesync.jsonc` (`sources`), `rulesync.lock` |
 | MCP tool servers | 2 | `.rulesync/mcp.jsonc` |
 | Guard code you own and maintain | **0 lines** | |
 | Lines you are expected to change | 7, tagged **default**, carrying 9 values | `.rulesync/rules/overview.md` |
@@ -171,11 +171,11 @@ yourself if you use Cline and want the servers.
 
 ## The skills
 
-35 community skills arrive from four pinned sources, listed skill-by-skill in
+The community skills arrive from four pinned sources, listed skill-by-skill in
 `rulesync.jsonc`:
 
 - **[`addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills)**
-  (MIT): 24 general engineering skills—test-driven development, debugging
+  (MIT): general engineering skills—test-driven development, debugging
   and error recovery, security and hardening, code review, performance,
   planning, and the rest.
 - **[`anthropics/skills`](https://github.com/anthropics/skills)** (Apache-2.0
@@ -266,7 +266,8 @@ other dependency.
 
 ## Supply chain posture
 
-Everything third-party is pinned:
+Third-party code is pinned, except the two MCP servers (`.rulesync/mcp.jsonc`
+starts them at their newest release) and the shared code checks (`ref: v1`):
 
 - **Skills**: every source in `rulesync.jsonc` is pinned to a tag or a commit
   SHA, and the committed `rulesync.lock` records the resolved commit and a
@@ -285,7 +286,7 @@ protection is the remote-side backstop. Known gaps are in `SPEC.md`.
 
 `lefthook.yml` adds three jobs to the
 [shared code checks](https://github.com/shared-code-checks/code-checks), which
-it reads at a pinned tag: `rulesync generate --check`, `vale`, and the floor
+it reads at `v1`, its newest release: `rulesync generate --check`, `vale`, and the floor
 tests (`npm test`, the secret hook). The shared list runs Betterleaks on staged
 files at commit and on the pushed commits, plus code and package checks on the
 files you changed. Run `lefthook install` once per clone.

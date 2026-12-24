@@ -1,7 +1,8 @@
 # Shared checks come from the list below; ours are the jobs it does not have. New clone: `npm ci`.
 remotes:
   - git_url: https://github.com/shared-code-checks/code-checks
-    ref: v1.0.1
+    ref: v1
+    refetch_frequency: 24h
 
 pre-push:
   jobs:
@@ -10,6 +11,7 @@ pre-push:
     - name: agent-files-drift
       run: npx rulesync generate --check
     - name: prose
-      run: vale sync && vale --minAlertLevel=error .
+      run: "{ test -d styles/Google || vale sync; } && vale --minAlertLevel=error ."
     - name: floor-tests
+      exclude: ["*.md", "test-runs/**"]
       run: npm test --silent
