@@ -1,6 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>fernquay/windows-and-agents:renovate-base"],
+  "extends": ["config:recommended", ":dependencyDashboard"],
+  "dependencyDashboardApproval": true,
+  "minimumReleaseAge": "3 days",
   "customManagers": [
     {
       "description": "The oh-my-openagent pin in opencode.jsonc. OpenCode installs plugins from npm, so the npm datasource is the source of truth for the next version.",
