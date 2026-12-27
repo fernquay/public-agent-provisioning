@@ -19,7 +19,11 @@
       "Read(.env.*)",
       "Shell(curl *|*sh*)",
       "Shell(git clean -*)",
+      "Shell(git commit * -n*)",
       "Shell(git commit *--no-verify*)",
+      "Shell(git commit -n*)",
+      "Shell(git push * --force*)",
+      "Shell(git push * -f*)",
       "Shell(git push *--no-verify*)",
       "Shell(git push --force*)",
       "Shell(git push -f*)",
@@ -28,11 +32,21 @@
       "Shell(rm -r *)",
       "Shell(rm -rf *)",
       "Shell(wget *|*sh*)",
+      "Write(**/*.p12)",
+      "Write(**/*.pem)",
+      "Write(**/.aws/**)",
       "Write(**/.env)",
+      "Write(**/.env.*)",
+      "Write(**/.netrc)",
+      "Write(**/.npmrc)",
+      "Write(**/.pypirc)",
       "Write(**/.ssh/**)",
       "Write(**/credentials/**)",
+      "Write(**/id_ed25519*)",
+      "Write(**/id_rsa*)",
       "Write(**/secrets/**)",
-      "Write(.env)"
+      "Write(.env)",
+      "Write(.env.*)"
     ]
   }
 }

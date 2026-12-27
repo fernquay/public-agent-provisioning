@@ -3,7 +3,11 @@
   "deny": [
     "curl *|*sh*",
     "git clean -*",
+    "git commit * -n*",
     "git commit *--no-verify*",
+    "git commit -n*",
+    "git push * --force*",
+    "git push * -f*",
     "git push *--no-verify*",
     "git push --force*",
     "git push -f*",

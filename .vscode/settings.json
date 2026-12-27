@@ -5,18 +5,32 @@
     "rm -r *": false,
     "git push --force*": false,
     "git push -f*": false,
+    "git push * --force*": false,
+    "git push * -f*": false,
     "git reset --hard*": false,
     "git clean -*": false,
     "git commit *--no-verify*": false,
+    "git commit -n*": false,
+    "git commit * -n*": false,
     "git push *--no-verify*": false,
     "curl *|*sh*": false,
     "wget *|*sh*": false
   },
   "chat.tools.edits.autoApprove": {
     ".env": false,
+    ".env.*": false,
     "**/.env": false,
+    "**/.env.*": false,
     "**/credentials/**": false,
     "**/secrets/**": false,
-    "**/.ssh/**": false
+    "**/.aws/**": false,
+    "**/.ssh/**": false,
+    "**/*.pem": false,
+    "**/*.p12": false,
+    "**/id_rsa*": false,
+    "**/id_ed25519*": false,
+    "**/.npmrc": false,
+    "**/.pypirc": false,
+    "**/.netrc": false
   }
 }
