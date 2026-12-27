@@ -33,6 +33,8 @@ styles/config/*
 /task_plan.md
 /findings.md
 /progress.md
+/.plan-attestation
+/ledger-*.jsonl
 
 # OS cruft
 .DS_Store
