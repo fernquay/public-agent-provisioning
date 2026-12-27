@@ -13,13 +13,13 @@ standard all wake up with the same operating rules and skills, two MCP tool
 servers—MCP is the Model Context Protocol, the standard by which an agent
 calls external programs, here one that drives Chrome and one that edits Office
 files—a hook that refuses to write a credential into a file, git hooks
-that refuse to commit or push one, and a file-based planning discipline whose
-stop gate keeps an agent from ending a turn with work still marked in
-progress.
+that refuse to commit or push one, and a file-based planning discipline. On
+agents with a stop hook, its stop gate keeps an agent from ending a turn with
+work still marked in progress. `SPEC.md` lists which agent lacks which part.
 
 This repository contains **zero hand-rolled code**. Nothing here detects a
-secret, parses a payload, or installs a git hook. `betterleaks` detects, `lefthook`
-installs, `rulesync` writes the agent config, and the pinned community skill
+secret, parses a payload, or installs a git hook. `betterleaks` detects, `jq`
+parses, `lefthook` installs, `rulesync` writes the agent config, and the pinned community skill
 packages are fetched from their own repositories. What lives here is
 configuration, documentation, and the tests that prove the secret hook still
 refuses a key.
@@ -33,7 +33,7 @@ refuses a key.
 | Planning gate | `rulesync` registers it; the scripts are the pinned `planning-with-files` skill's own | on session start, on every prompt, and on every attempted stop | `.rulesync/hooks.jsonc` |
 | MCP tool servers | `rulesync` registers them; Google and iOfficeAI ship them | when the agent reaches for a browser or an Office file | `.rulesync/mcp.jsonc` |
 | OpenCode parity layer | `oh-my-openagent`, pinned as an OpenCode plugin | when OpenCode delegates, edits, or tries to stop early | `opencode.jsonc` (`plugin`), `.omo/omo.jsonc` |
-| Tool-call hook | `rulesync` registers it; the command IS `betterleaks` | the instant before a file write runs | `.rulesync/hooks.jsonc` |
+| Tool-call hook | `rulesync` registers it; the command IS `betterleaks`, fed by `jq` | the instant before a file write runs | `.rulesync/hooks.jsonc` |
 | Git guards | `lefthook` running `betterleaks` | on `git commit` and `git push` | `lefthook.yml` |
 | Floor tests | `node:test`, Node standard library | before every push and on demand | `tests/` |
 
@@ -61,6 +61,7 @@ Each tool is a one-line install:
 | `git` | usually present | usually present | usually present |
 | Node 22 or later | `winget install OpenJS.NodeJS.LTS` | `brew install node` | your package manager |
 | `betterleaks` and `lefthook` | install from the [betterleaks](https://github.com/betterleaks/betterleaks) and [lefthook](https://github.com/evilmartians/lefthook) releases or your package manager | `brew install betterleaks lefthook` | same releases |
+| `jq`, which decodes the payload for the secret hook | `winget install jqlang.jq` | `brew install jq` | your package manager |
 | `vale`, needed to push: the pre-push job checks the prose | `winget install errata-ai.Vale` | `brew install vale` | [releases](https://github.com/errata-ai/vale/releases) |
 | `osv-scanner`, needed to push a lockfile change | `winget install Google.OSVScanner` | `brew install osv-scanner` | [releases](https://github.com/google/osv-scanner/releases) |
 
@@ -110,12 +111,12 @@ rm leak.md
 
 The same scanner sits in front of the agent's own file writes, one step before
 git ever sees the content—and it is not a script, it is `betterleaks` itself,
-reading the tool call's JSON payload from stdin. Feed it the payload an agent
+reading the tool call's payload, which `jq` decodes from stdin. Feed it the payload an agent
 host sends and read the exit code:
 
 ```bash
 printf '{"tool_name":"Write","tool_input":{"file_path":"leak.md","content":"aws_access_key_id = %s%s%s"}}' \
-  AKIA 3XQZP7RB 2NLKWJ4C | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2
+  AKIA 3XQZP7RB 2NLKWJ4C | jq -r --stream last | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2
 echo "exit $?"
 ```
 
@@ -145,7 +146,8 @@ the plain `AGENTS.md` standard.
 
 Editing a generated file by hand is the one banned move. The `--check` mode of
 `rulesync` regenerates in memory, compares, and exits 1 on any change in
-meaning. The pre-push job in `lefthook.yml` runs it.
+meaning. The pre-push job in `lefthook.yml` runs it after
+`npx rulesync install --frozen`, so an edited community skill is caught too.
 
 ## The MCP servers
 
@@ -207,7 +209,7 @@ agent. Here the plan is three files on disk, from the pinned
 `planning-with-files` skill: `task_plan.md` (phases and statuses),
 `findings.md` (what was learned), `progress.md` (what was done).
 
-Four hook registrations in `.rulesync/hooks.jsonc` make the files real rather
+The hook registrations in `.rulesync/hooks.jsonc` make the files real rather
 than advisory, and every command they run is the vendor's own script:
 
 - **Session start** creates the first plan if none exists. Without this the
@@ -215,15 +217,21 @@ than advisory, and every command they run is the vendor's own script:
   left to the model's judgment.
 - **Every prompt** re-injects the current plan into context, so a long
   session cannot drift away from it.
-- **Before compaction** injects it again, so the plan survives the exact
-  moment memory is thrown away.
+- **After every file write** the agent is reminded to update the files, the
+  write is counted as progress for the stop gate, and a changed plan is
+  re-attested. The skill injects only a plan that matches its stored hash, so
+  after you edit `task_plan.md` by hand, run
+  `sh .claude/skills/planning-with-files/scripts/attest-plan.sh`.
+- **Before compaction** reminds the agent to bring the files up to date, so
+  the plan survives the exact moment memory is thrown away.
 - **Stop** is the gate: the agent is refused permission to end its turn while
   any phase is still `in_progress`. The refusal names the unfinished phase.
   It fails open on the cases that must not trap a session—no plan directory,
-  `PLANNING_DISABLED=1` in the environment, or 20 blocks in one session.
+  `PLANNING_DISABLED=1` in the environment, no file written since the last
+  refusal, or 20 refusals on one plan.
 
-A fifth `preToolUse` registration closes the loophole: the built-in todo
-tools are blocked outright (exit 2), with a message pointing at the file
+A `preToolUse` registration closes the loophole: where the agent supports a
+tool matcher (not Cline or Copilot), the built-in todo tools are blocked outright (exit 2), with a message pointing at the file
 plan, so there is exactly one place a plan can live.
 
 The skill's own hook declarations (in its `SKILL.md` frontmatter) are
@@ -261,8 +269,8 @@ agent inherits whatever `opencode.jsonc` or your OpenCode default names. To
 pin one per agent, add an `agents` block to `.omo/omo.jsonc` using a name from
 `opencode models`.
 
-Renovate bumps the pin through the same pull request path as every
-other dependency.
+Renovate bumps the pin through the same dashboard and pull request path as the
+npm dependencies.
 
 ## Supply chain posture
 
@@ -274,8 +282,10 @@ starts them at their newest release) and the shared code checks (`ref: v1`):
   per-skill integrity hash. `npx rulesync install --frozen` refuses anything
   that does not match.
 - **npm**: `package-lock.json` is committed and `npm ci` installs from it.
-- **Updates are read, not trusted**: Renovate opens a pull request for each
-  bump, and a person or a vetting agent reads it.
+- **Updates are read, not trusted**: Renovate lists npm and OpenCode plugin
+  updates in its dependency dashboard and opens a pull request for each one
+  approved there, which a person or a vetting agent reads. Skill pins are
+  raised by hand with `npx rulesync install --update`.
 
 The runtime guards stack: the `preToolUse` betterleaks scan stops a secret at
 the tool call, the lefthook commit and push jobs stop it at git, the
@@ -284,9 +294,10 @@ protection is the remote-side backstop. Known gaps are in `SPEC.md`.
 
 ## Checks
 
-`lefthook.yml` adds three jobs to the
+`lefthook.yml` adds its own jobs to the
 [shared code checks](https://github.com/shared-code-checks/code-checks), which
-it reads at `v1`, its newest release: `rulesync generate --check`, `vale`, and the floor
+it reads at `v1`, its newest release: a check that those are readable, the drift
+check (`rulesync install --frozen`, then `rulesync generate --check`), `vale`, and the floor
 tests (`npm test`, the secret hook). The shared list runs Betterleaks on staged
 files at commit and on the pushed commits, plus code and package checks on the
 files you changed. Run `lefthook install` once per clone.
@@ -300,7 +311,7 @@ files you changed. Run `lefthook install` once per clone.
    Line budgets, the search order for prior art, and the validation libraries
    are starting positions, not law.
 3. Replace the two example skills with your own, then run
-   `npx rulesync generate --delete` so the old generated copies go away rather
+   `npx rulesync install --frozen && npx rulesync generate --delete` so the old generated copies go away rather
    than lingering where agents keep reading them.
 4. Prune the skill lists in `rulesync.jsonc` to your stack—a frontend-less
    service does not need `frontend-ui-engineering`—and re-run

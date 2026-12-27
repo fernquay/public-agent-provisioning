@@ -16,16 +16,17 @@ These are wired in. Removing one removes a layer.
 
 | Project | Stars | Last push | Licence | What it is for here |
 |---|---|---|---|---|
-| [`dyoshikawa/rulesync`](https://github.com/dyoshikawa/rulesync) | 1,334 | 2026-08-21 | `MIT` | Writes rules, skills, hook registrations, permissions, and MCP server entries for 7 agents from one source directory, and fetches the pinned skill sources into `rulesync.lock`. Owns the rules, skills, hook, and MCP layers |
+| [`dyoshikawa/rulesync`](https://github.com/dyoshikawa/rulesync) | 1,334 | 2026-08-21 | `MIT` | Writes rules, skills, hook registrations, permissions, and MCP server entries for every agent in `rulesync.jsonc` from one source directory, and fetches the pinned skill sources into `rulesync.lock`. Owns the rules, skills, hook, and MCP layers |
 | [`evilmartians/lefthook`](https://github.com/evilmartians/lefthook) | 8,702 | 2026-08-21 | `MIT` | Installs and runs the git hooks from `lefthook.yml`. Owns layer 4 |
 | [`betterleaks/betterleaks`](https://github.com/betterleaks/betterleaks) | | | `MIT` | Secret detection, from the author of gitleaks. It IS the tool-call hook and does the detecting for the git guards |
+| [`jqlang/jq`](https://github.com/jqlang/jq) | | | `MIT` | Decodes the JSON payload in front of `betterleaks` in the tool-call hook, so a key at the start of a line is seen |
 | [`ChromeDevTools/chrome-devtools-mcp`](https://github.com/ChromeDevTools/chrome-devtools-mcp) | 49,597 | 2026-08-23 | `Apache-2.0` | The Chrome team's own MCP server. Gives every agent a real browser: navigate, click, screenshot, console, network |
 | [`iOfficeAI/OfficeCLI`](https://github.com/iOfficeAI/OfficeCLI) | 29,072 | 2026-08-13 | `Apache-2.0` | Reads and edits `.docx`, `.xlsx`, and `.pptx` with no Office installed, and ships its own MCP server (`officecli mcp`). The npm package is the scoped `@officecli/officecli` |
-| [`addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills) | 89,206 | 2026-08-21 | `MIT` | 24 of the 34 pinned community skills, general software engineering discipline |
+| [`addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills) | 89,206 | 2026-08-21 | `MIT` | Most of the pinned community skills, general software engineering discipline |
 | [`anthropics/skills`](https://github.com/anthropics/skills) | 171,113 | 2026-08-21 | `Apache-2.0` per skill | 5 pinned skills: `skill-creator`, `mcp-builder`, `claude-api`, `webapp-testing`, `frontend-design`. No repository-level licence, so check each skill's own `LICENSE.txt` before adding more |
 | [`vale-cli/agent-tools`](https://github.com/vale-cli/agent-tools) | 0 | 2026-08-05 | `MIT` | Vale's own agent skills for setting up and running Vale. Zero stars and vendor-official are not a contradiction; it is simply new |
 | [`errata-ai/vale`](https://github.com/errata-ai/vale) | 5,990 | 2026-08-21 | `MIT` | Google style prose linting, blocking on error-level alerts |
-| [`renovatebot/renovate`](https://github.com/renovatebot/renovate) | 22,312 | 2026-08-22 | `AGPL-3.0` | Keeps every pinned version in this table current, and opens a pull request for each update |
+| [`renovatebot/renovate`](https://github.com/renovatebot/renovate) | 22,312 | 2026-08-22 | `AGPL-3.0` | Lists npm and OpenCode plugin updates in a dependency dashboard, and opens a pull request for each one approved there. Skill pins are raised by hand with `npx rulesync install --update` |
 
 `node:test` from the Node standard library runs the floor tests. It has no repository of
 its own because it ships with the runtime, which is the entire reason it was

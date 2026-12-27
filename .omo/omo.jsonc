@@ -3,7 +3,7 @@
   // OpenCode plugin that gives it what Claude Code has natively: background
   // subagents, an orchestrator layer, a Stop hook that keeps a turn going, and
   // hash-anchored edits for weaker models. The plugin is pinned in
-  // opencode.jsonc (`plugin: ["oh-my-openagent@4.19.4"]`); this file is its
+  // opencode.jsonc (`plugin`); this file is its
   // project-scope config. The plugin walks up from the working directory and
   // reads the closest `.omo/omo.jsonc`, so this one wins over `~/.omo/omo.jsonc`.
   //

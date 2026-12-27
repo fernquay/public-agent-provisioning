@@ -6,15 +6,9 @@
 [Gg]itleaks
 Trunk
 osv-scanner
-[Ss]hellcheck
 Vale
 Renovate
-Dependabot
-Corepack
-markdownlint
-reviewdog
 Mermaid
-Quarto
 
 # Agent platforms and their config surfaces
 Anthropic
@@ -23,9 +17,6 @@ Codex
 Copilot
 Cursor
 Cline
-Roo
-Windsurf
-Kiro
 AGENTS\.md
 CLAUDE\.md
 PreToolUse
@@ -35,12 +26,10 @@ PostToolUse
 # Words Google's style package does not carry
 forkable
 worktrees?
-subtrees?
 pseudocode
 stdin
 stdout
 stderr
-cutover
 [Hh]and-roll(ed|ing|s)?
 lockfile
 repo
@@ -48,7 +37,6 @@ repos
 [Mm]onorepo
 config
 configs
-YAGNI
 CVEs?
 
 # Terms the new rulesync sources use. Google's package does not carry them and
@@ -70,7 +58,6 @@ else's
 [Uu]nscanned
 [Vv]endored
 [Gg]itignored
-[Dd]evDependency
 [Dd]evDependencies
 todo
 frontmatter

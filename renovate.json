@@ -14,7 +14,7 @@
   ],
   "packageRules": [
     {
-      "description": "No CI runs on a pull request, so nothing merges itself. Every update opens a pull request that a person or a vetting agent reads and merges.",
+      "description": "No CI runs on a pull request, so nothing merges itself. An update waits in the dependency dashboard; once approved there it opens a pull request that a person or a vetting agent reads and merges.",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest", "major"],
       "automerge": false
     }

@@ -43,9 +43,9 @@ gets patched by people who are paid to patch it.
   and your search order for prior art are not this project's to guess. The seven
   **default** tags mark exactly where to make those calls.
 - **Not fail-closed at the hook layer, and honest about it.** The tool-call
-  hook is `betterleaks` itself, invoked straight from configuration. When it is
-  absent from `PATH` the shell exits 127, the agent host reads any exit other
-  than 2 as allow, and the write goes through unscanned. The lefthook jobs and
+  hook is `betterleaks` behind `jq`, invoked straight from configuration. When
+  either is absent from `PATH` the command does not exit 2, the agent host reads
+  any other exit as allow, and the write goes through unscanned. The lefthook jobs and
   `tests/hooks.test.mjs` are the cover.
 - **Not dependency free.** It needs the tools in the next section.
 
@@ -57,6 +57,7 @@ gets patched by people who are paid to patch it.
 | Node 22 or later | `rulesync`, the floor tests | your own package manager |
 | `lefthook` | the git guards | your own package manager |
 | `betterleaks` on `PATH` | the tool-call hook and the git guards | your own package manager |
+| `jq` on `PATH` | the tool-call hook, to decode the payload | your own package manager |
 | Vale | prose linting, on every push and on demand (`npm run docs`) | your own package manager |
 | Chrome | the `chrome-devtools-mcp` server, when an agent uses it | your own package manager |
 | `oh-my-openagent` | OpenCode only: orchestrator, background subagents, stop continuation, hash-anchored edits | pinned in `opencode.jsonc` (`plugin`); OpenCode fetches it on first start, `.omo/omo.jsonc` configures it |
@@ -85,7 +86,8 @@ clone time, so a reader can see what an agent sees without installing
 anything. That
 choice makes hand-editing possible, so a job has to catch it.
 
-The pre-push job in `lefthook.yml` runs `rulesync generate --check`, which
+The pre-push job in `lefthook.yml` runs `rulesync install --frozen`, so the
+community skills are compared too, and then `rulesync generate --check`, which
 regenerates in memory, compares against what is on disk, and exits 1 on any
 change in meaning. `.gitattributes` forces LF checkouts, because a Windows CRLF
 checkout of the community skill files otherwise reads as drift.
@@ -118,9 +120,12 @@ copy of the same prose, so that target's directory has to join the brace list in
 The pinned `planning-with-files` skill supplies the discipline: `task_plan.md`,
 `findings.md`, and `progress.md` on disk, instead of any agent's built-in todo
 tool. `.rulesync/hooks.jsonc` registers the skill's own scripts at session
-start (create the first plan), on every prompt and before compaction
-(re-inject it), and on stop (refuse to end a turn while a phase is
-`in_progress`, failing open on no plan, `PLANNING_DISABLED=1`, or 20 blocks).
+start (create the first plan), on every prompt (re-inject it), before
+compaction (remind the agent to save its progress), and on stop (refuse to end a turn while a phase is
+`in_progress`, failing open on no plan, `PLANNING_DISABLED=1`, no file written
+since the last block, or 20 blocks on one plan). After each file write it adds
+the ledger line the gate counts, and re-attests a plan the agent just edited,
+because the skill refuses to inject a plan that no longer matches its hash.
 A `preToolUse` entry blocks the native todo tools by name with exit 2.
 
 The registrations live here and not in the skill because rulesync strips hook
@@ -153,7 +158,7 @@ evidence.
 | A filter in `.betterleaks.toml`, passed with `--config` | git guards | only if you write a comment beside it |
 | `<!-- vale off -->` | prose lint | no |
 | An `allow` entry in `.rulesync/permissions.jsonc` | permission boundary | only if you write a comment beside it |
-| `git commit --no-verify`, `git push --no-verify` | the git guards | no, and the permission layer denies both to agents |
+| `git commit --no-verify`, `git push --no-verify` | the git guards | no, and the permission layer denies the usual spellings to agents; a pattern cannot catch every one, such as `git commit -an` |
 
 ## Invariants
 
@@ -162,24 +167,27 @@ evidence.
   reads both out of `.rulesync/hooks.jsonc`, so a tool added to the matcher is
   exercised or the suite fails. These floor tests are the only tests kept.
 - **No credential, host, IP address, or account-specific path is committed
-  here.** `.rulesync/permissions.jsonc` denies reads of `.env`, `**/.ssh/**`,
+  here.** `.rulesync/permissions.jsonc` denies reads and writes of `.env`, `**/.ssh/**`,
   `**/credentials/**`, and twelve more patterns at the permission boundary,
   where an agent cannot negotiate with it.
+
 ## Known gaps
 
 | Gap | Why it matters | The maintained fix |
 |---|---|---|
-| `delete: false` in `rulesync.jsonc` | Renaming a rule or a skill leaves the old generated copy on disk, and agents keep reading it | Run `npx rulesync generate --delete` after any rename |
+| `delete: false` in `rulesync.jsonc` | Renaming a rule or a skill leaves the old generated copy on disk, and agents keep reading it | Run `npx rulesync install --frozen && npx rulesync generate --delete` after any rename. Without the install, `--delete` removes every community skill |
 | The hook scans the whole tool-call payload, `old_string` included | An `Edit` that REMOVES a leaked secret from a file is blocked too, because the secret appears in the payload's `old_string` | Deliberate; safe by default. Add a `betterleaks:allow` comment on the line first, or delete the whole line in an editor rather than through the agent |
 | A push checks links only in the documents it changes (shared checks, `lychee`) | Renaming a file leaves a dead reference in a document nobody touched | `lefthook run audit` lists the dead links of the whole repository |
 | The permission entries in `.rulesync/permissions.jsonc` have no test pair | The agent host enforces them, so nothing in this repository can invoke one and watch it refuse | No maintained runner exists for it. The drift check proves the entries reach every generated file, and the host is what acts on them |
-| rulesync 16.14.0's generated OpenCode plugin never pipes the payload into the hook command | OpenCode's registration runs `betterleaks stdin` against empty input, which exits 0, so on that one host the hook scans nothing—and if `betterleaks` is missing there it fails closed instead, blocking every matched call | An upstream fix in rulesync's OpenCode hook template. Until then the commit job is OpenCode's real secret gate, and this row is the honest label on the registration |
-
-| The planning gate's stop hook runs POSIX `sh` | On a Windows host whose agent runs hooks through cmd.exe rather than Git Bash's sh, the gate command exits without gating and the stop goes through ungated | The skill ships PowerShell twins (`check-complete.ps1 -Gate`); wire them in `.rulesync/hooks.jsonc` if your host resolves hooks through PowerShell. Claude Code on Windows runs hooks through Git Bash, which covers the default case |
+| The secret hook never runs on OpenCode | The matcher names `Write` and `Edit`, and OpenCode's tool names are lowercase, so the scan never starts. Adding the lowercase names would not help: rulesync 16.14.0's generated plugin does not pipe the payload into the command | An upstream fix in rulesync's OpenCode hook template, then the lowercase names. Until then the commit job is OpenCode's real secret gate |
+| The generated Codex rules match nothing | rulesync copies patterns such as `rm -rf *` into `.codex/rules/rulesync.rules`, and Codex compares each word literally, so no `bash` deny reaches Codex | An upstream fix in rulesync's Codex translation. Until then Codex's own sandbox is what covers shell commands; `codex execpolicy check` shows which rule matches |
+| The planning hooks run POSIX `sh` | On a Windows host whose agent runs hooks through cmd.exe rather than Git Bash's sh, they do nothing: no plan is created or injected, and the stop goes through ungated. The secret hook and the todo block work in both shells | The skill ships PowerShell twins (such as `check-complete.ps1 -Gate`); wire them in `.rulesync/hooks.jsonc` if your host resolves hooks through PowerShell. Claude Code on Windows runs hooks through Git Bash, which covers the default case |
 | Antigravity CLI gets a partial planning gate and no project-scope permissions | rulesync skips `sessionStart`, `beforeSubmitPrompt`, and `preCompact` for `antigravity-cli`, so no plan auto-creates or re-injects there (the Stop gate and todo block still fire); its permissions are supported in `--global` mode only, so the deny list does not reach it from this repository | Upstream feature coverage in rulesync. The rules prose and the on-disk plan files carry the discipline meanwhile |
 | The OpenCode parity layer reaches OpenCode alone | `oh-my-openagent` is an OpenCode plugin, so the orchestrator, background subagents and stop continuation it adds exist on no other target; Claude Code has them natively, the rest do not | Nothing to do for Claude Code. For Codex CLI the same project ships a Light edition; it is not pinned here because its installer rewrites Codex permissions, which `.rulesync/permissions.jsonc` owns |
-| rulesync drops hook events a target cannot express | Cline gets no `postToolUse` or `preCompact` registration, so the planning nudge and pre-compaction inject are absent there; the prompt-time inject still fires | Upstream feature coverage. The plan files themselves are agent-agnostic, so nothing is lost from disk |
+| rulesync drops hook events a target cannot express | Cline gets no stop gate and no todo block, and its generated scripts drop what a hook prints, so no plan is injected there. Copilot gets no todo block, `postToolUse` or `preCompact`, so an edited plan is not re-attested there and the gate blocks once per plan | Upstream feature coverage. The plan files themselves are agent-agnostic, so nothing is lost from disk |
 
-Renovate keeps every pinned version current. Patch, minor, and digest updates
-open a pull request; none merges itself, because no CI runs on pull requests.
-A person or a vetting agent reads each one and merges it.
+Renovate lists npm and OpenCode plugin updates in its dependency dashboard. An
+update opens a pull request once someone approves it there; none merges itself,
+because no CI runs on pull requests. A person or a vetting agent reads each one
+and merges it. Renovate does not follow the skill pins in `rulesync.jsonc`:
+raise those with `npx rulesync install --update`.

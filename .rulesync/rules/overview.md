@@ -42,7 +42,7 @@ itself, that is the file telling you it wants to be a skill.
 ## Who enforces what
 
 Prose is the weakest layer here. It can be skimmed, misread, or reasoned around
-under pressure. These four layers cannot.
+under pressure. A hook, a git guard, or a test cannot.
 
 | Layer | Loaded | Owner | Source |
 |---|---|---|---|
