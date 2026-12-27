@@ -9,7 +9,7 @@ pre-push:
     - name: shared-checks
       run: ls "$(git rev-parse --git-path info/lefthook-remotes)"/code-checks-*/lefthook.yml >/dev/null || { echo "Cannot read the shared code checks. Check the network, then run lefthook install"; exit 1; }
     - name: agent-files-drift
-      run: npx rulesync generate --check
+      run: npx rulesync install --frozen && npx rulesync generate --check
     - name: prose
       run: "{ test -d styles/Google || vale sync; } && vale --minAlertLevel=error ."
     - name: floor-tests

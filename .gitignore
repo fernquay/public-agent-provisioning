@@ -27,6 +27,13 @@ styles/config/*
 .claude/settings.local.json
 .claude/.credentials.json
 
+# Working notes the planning hooks create. Root only: the skill ships templates
+# with the same names.
+/.planning/
+/task_plan.md
+/findings.md
+/progress.md
+
 # OS cruft
 .DS_Store
 ._*
