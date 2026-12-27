@@ -14,8 +14,8 @@ cancel=false
 error_message=''
 
 if [ "$cancel" = false ]; then
-  if bash -n -c 'if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then echo '\''[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'\''; fi' 2>/dev/null; then
-    hook_stderr=$(printf '%s' "$payload" | bash -c 'if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then echo '\''[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'\''; fi' 2>&1 >/dev/null)
+  if bash -n -c 'PAYLOAD=$(cat); if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then D=$(ls -d .claude/skills/planning-with-files/scripts "$HOME/.claude/skills/planning-with-files/scripts" "$HOME/.agents/skills/planning-with-files/scripts" 2>/dev/null | head -1); if [ -n "$D" ]; then case "$PAYLOAD" in *task_plan.md*) sh "$D/attest-plan.sh" >/dev/null 2>&1;; esac; sh "$D/ledger-append.sh" progress '\''file written'\'' >/dev/null 2>&1; fi; echo '\''[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'\''; fi' 2>/dev/null; then
+    hook_stderr=$(printf '%s' "$payload" | bash -c 'PAYLOAD=$(cat); if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then D=$(ls -d .claude/skills/planning-with-files/scripts "$HOME/.claude/skills/planning-with-files/scripts" "$HOME/.agents/skills/planning-with-files/scripts" 2>/dev/null | head -1); if [ -n "$D" ]; then case "$PAYLOAD" in *task_plan.md*) sh "$D/attest-plan.sh" >/dev/null 2>&1;; esac; sh "$D/ledger-append.sh" progress '\''file written'\'' >/dev/null 2>&1; fi; echo '\''[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'\''; fi' 2>&1 >/dev/null)
     hook_status=$?
     if [ "$hook_status" -eq 2 ]; then
       cancel=true

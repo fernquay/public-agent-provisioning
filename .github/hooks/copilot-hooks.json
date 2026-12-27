@@ -4,7 +4,7 @@
     "preToolUse": [
       {
         "type": "command",
-        "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2",
+        "command": "jq -r --stream last | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2",
         "timeoutSec": 15
       }
     ],

@@ -4,13 +4,17 @@
   // here is written into an agent's settings file by hand. Regenerate with
   // `npx rulesync generate`.
   //
-  // The command is betterleaks itself, unwrapped. The agent host pipes the tool
-  // call's JSON payload to the hook's stdin; betterleaks scans that raw JSON and
-  // exits 2 on a finding, which is the one exit code the host reads as "stop,
-  // do not run this tool call". Scanning the whole payload is what makes
-  // per-tool field extraction unnecessary.
+  // The command is betterleaks behind jq. The agent host pipes the tool call's
+  // JSON payload to the hook's stdin; jq decodes every string in it and
+  // betterleaks scans the result, exiting 2 on a finding, which is the one exit
+  // code the host reads as "stop, do not run this tool call". Scanning every
+  // string is what makes per-tool field extraction unnecessary. Raw JSON would
+  // not do: its \n and \t escapes put a letter right before a key at the start
+  // of a line, which hides it, and one betterleaks:allow opens the whole call.
   //
   // Flag by flag:
+  //   jq --stream last  prints the last item of each stream event, which is the
+  //                  decoded value; it needs no quotes, so sh and cmd.exe agree
   //   stdin          scan standard input instead of a git repository
   //   -v             print each finding, so the refusal names the rule that
   //                  fired instead of a bare "leaks found: 1"
@@ -22,16 +26,16 @@
   //   1>&2           findings print to stdout; the host shows the agent
   //                  stderr on a blocked call, so route them there
   //
-  // What happens when betterleaks is not installed: the shell exits 127, the
-  // host reads any exit other than 2 as "allow", and the write goes through
+  // What happens when betterleaks or jq is not installed: the shell exits 127,
+  // or betterleaks reads empty input and exits 0. The host reads any exit other than 2 as "allow", and the write goes through
   // unscanned. The commit and push jobs in lefthook.yml still refuse the
-  // secret, and tests/hooks.test.mjs fails when betterleaks is missing from
+  // secret, and tests/hooks.test.mjs fails when either is missing from
   // PATH.
   //
   // One host is the known exception, and SPEC.md's Known gaps row carries it:
-  // rulesync 16.14.0's generated OpenCode plugin runs this command WITHOUT
-  // piping the tool payload into stdin, so on OpenCode the scan reads empty
-  // input and exits 0. The commit job is OpenCode's real secret gate meanwhile.
+  // OpenCode's tool names are lowercase, so the matcher below never fires there.
+  // Adding them would not help: rulesync 16.14.0's generated OpenCode plugin
+  // does not pipe the tool payload into stdin. The commit job is OpenCode's real secret gate meanwhile.
   //
   // Path-free on purpose: the command names no file in this repository, so a
   // fork never edits it. Install: https://github.com/betterleaks/betterleaks
@@ -46,7 +50,7 @@
         "matcher": "Write|Edit|MultiEdit|NotebookEdit",
         "type": "command",
         "timeout": 15,
-        "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2",
+        "command": "jq -r --stream last | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2",
       },
       {
         // The native todo/plan tools, blocked. The plan lives in files
@@ -55,11 +59,12 @@
         // key that can deny a named tool, so the deny is this hook: exit 2
         // refuses the call and the message points at the file plan. The
         // matcher carries each agent's own name for the tool, since every
-        // CLI names it differently.
+        // CLI names it differently. `&&`, because cmd.exe does not read `;` as
+        // a separator and would let the call through.
         "matcher": "TodoWrite|todowrite|todoread|todo_write|update_plan",
         "type": "command",
         "timeout": 5,
-        "command": "echo 'This project plans in files, not in a todo tool: put the plan in task_plan.md and track progress there (planning-with-files skill).' 1>&2; exit 2",
+        "command": "echo 'This project plans in files, not in a todo tool: put the plan in task_plan.md and track progress there (planning-with-files skill).' 1>&2 && exit 2",
       },
     ],
 
@@ -75,8 +80,9 @@
     // repository's generated .claude/skills/ first, then the user-scope
     // installs — and each ends in `exit 0`, so a missing skill degrades to
     // silence rather than wedging a turn. The gate itself fails open on: no
-    // plan directory, PLANNING_DISABLED=1, stop_hook_active, or 20 blocks in
-    // one session, so it cannot trap a session indefinitely.
+    // plan directory, PLANNING_DISABLED=1, stop_hook_active, no file written
+    // since its last block, or 20 blocks on one plan, so it cannot trap a
+    // session indefinitely.
     "sessionStart": [
       {
         "type": "command",
@@ -95,12 +101,15 @@
       },
     ],
 
+    // Gated mode injects only a plan that matches its stored hash, and its stop
+    // gate blocks again only when the ledger grew. So a write that names
+    // task_plan.md re-attests the plan, and every write adds a ledger line.
     "postToolUse": [
       {
         "matcher": "Write|Edit",
         "type": "command",
-        "timeout": 10,
-        "command": "if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then echo '[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'; fi",
+        "timeout": 30,
+        "command": "PAYLOAD=$(cat); if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then D=$(ls -d .claude/skills/planning-with-files/scripts \"$HOME/.claude/skills/planning-with-files/scripts\" \"$HOME/.agents/skills/planning-with-files/scripts\" 2>/dev/null | head -1); if [ -n \"$D\" ]; then case \"$PAYLOAD\" in *task_plan.md*) sh \"$D/attest-plan.sh\" >/dev/null 2>&1;; esac; sh \"$D/ledger-append.sh\" progress 'file written' >/dev/null 2>&1; fi; echo '[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'; fi",
       },
     ],
 
@@ -131,14 +140,14 @@
   "copilot": {
     "hooks": {
       "preToolUse": [
-        { "type": "command", "timeout": 15, "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
+        { "type": "command", "timeout": 15, "command": "jq -r --stream last | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
       ],
     },
   },
   "cline": {
     "hooks": {
       "preToolUse": [
-        { "type": "command", "timeout": 15, "command": "betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
+        { "type": "command", "timeout": 15, "command": "jq -r --stream last | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2" },
       ],
     },
   },

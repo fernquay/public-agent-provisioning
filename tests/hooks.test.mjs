@@ -2,7 +2,7 @@
 //
 // rulesync declares the hook in .rulesync/hooks.jsonc and writes the per-agent
 // registration. The hook is not a script this repository owns: the declared
-// command is betterleaks itself, scanning the tool call's JSON payload from
+// command is betterleaks, scanning the tool call's payload that jq decodes from
 // stdin. These tests read the command out of hooks.jsonc and run it exactly as
 // an agent host would — through a shell, payload on stdin — and assert on the
 // real exit code, because exit code 2 is the only thing that stops a tool
@@ -25,6 +25,14 @@ const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 // itself. Deliberately not the AWS documentation example, which scanners skip.
 const FAKE_AWS_KEY_ID = ["AKIA", "3XQZP7RB", "2NLKWJ4C"].join("");
 const LEAKY_CONTENT = `# deploy notes\naws_access_key_id = ${FAKE_AWS_KEY_ID}\n`;
+// Cases that raw JSON hides: an escaped newline or tab before the key, and an
+// allow marker on some other line.
+const LEAKS = [
+  LEAKY_CONTENT,
+  `notes\n${FAKE_AWS_KEY_ID}\n`,
+  `notes\t${FAKE_AWS_KEY_ID}\n`,
+  `${LEAKY_CONTENT}\nunrelated betterleaks:allow\n`,
+];
 const CLEAN_CONTENT = "# deploy notes\nRead the key from the environment at startup.\n";
 
 const HOOKS_JSONC = join(REPO_ROOT, ".rulesync", "hooks.jsonc");
@@ -41,7 +49,7 @@ const hooksSource = existsSync(HOOKS_JSONC) ? readFileSync(HOOKS_JSONC, "utf8") 
 // Only the betterleaks guard commands: hooks.jsonc also wires the
 // planning-with-files hooks (vendor scripts that inject and gate the plan),
 // and those are not secret scanners, so the exit-code assertions below do not
-// apply to them. The "hook wiring" suite at the bottom covers them instead.
+// apply to them.
 const COMMANDS = [...new Set([...hooksSource.matchAll(/"command"\s*:\s*"([^"]+)"/g)].map((m) => m[1]))].filter(
   (c) => c.includes("betterleaks stdin"),
 );
@@ -65,7 +73,7 @@ const MATCHED_TOOLS = [
 ];
 
 // The payload key each tool carries its text in. They deliberately do not
-// share a name. The declared command scans the whole JSON payload, so no
+// share a name. The declared command scans every string in the payload, so no
 // per-key extraction exists to get wrong any more — these shapes exist so the
 // suite proves that claim against every registered tool's real shape. From the
 // agent hook contracts: https://code.claude.com/docs/en/hooks
@@ -111,16 +119,22 @@ describe("PreToolUse hook command", () => {
 
   // The declared command fails OPEN when its binary is missing: a shell that
   // cannot find betterleaks exits 127, and the agent host reads any exit other
-  // than 2 as "allow". This test is the named mitigation for that trade — a
-  // machine without betterleaks cannot pass `npm test`, the pre-push job.
-  it("betterleaks is on PATH, because the hook fails open without it", () => {
-    const r = spawnSync("betterleaks", ["version"], { encoding: "utf8", windowsHide: true });
-    assert.equal(
-      r.status,
-      0,
-      `\`betterleaks version\` did not run (${r.error?.message ?? r.stderr?.trim() ?? "not found"}). The hook command exits 127 without it and every agent write goes through unscanned. Install it: https://github.com/betterleaks/betterleaks`,
-    );
-  });
+  // than 2 as "allow". Without jq, betterleaks reads empty input and exits 0.
+  // These tests are the named mitigation for that trade — a machine without
+  // either cannot pass `npm test`, the pre-push job.
+  for (const [tool, arg, url] of [
+    ["betterleaks", "version", "https://github.com/betterleaks/betterleaks"],
+    ["jq", "--version", "https://jqlang.org/download/"],
+  ]) {
+    it(`${tool} is on PATH, because the hook fails open without it`, () => {
+      const r = spawnSync(tool, [arg], { encoding: "utf8", windowsHide: true });
+      assert.equal(
+        r.status,
+        0,
+        `\`${tool} ${arg}\` did not run (${r.error?.message ?? r.stderr?.trim() ?? "not found"}). Without it every agent write goes through unscanned. Install it: ${url}`,
+      );
+    });
+  }
 
   // Without this, a matcher that stops being readable turns every test below
   // into a loop over an empty list, and an empty loop passes.
@@ -148,12 +162,14 @@ describe("PreToolUse hook command", () => {
   for (const tool of TESTABLE_TOOLS) {
     it(`${tool}: blocks a call carrying a credential, with exit code 2`, () => {
       for (const command of COMMANDS) {
-        const r = runCommand(command, payload(tool, LEAKY_CONTENT));
-        assert.equal(
-          r.code,
-          2,
-          `a ${tool} payload containing a live-shaped AWS key ID reached the tool unblocked (exit ${r.code}). hooks.jsonc registers this command for ${tool}: ${command}\nstderr: ${r.err}`,
-        );
+        for (const [i, leak] of LEAKS.entries()) {
+          const r = runCommand(command, payload(tool, leak));
+          assert.equal(
+            r.code,
+            2,
+            `a ${tool} payload containing a live-shaped AWS key ID reached the tool unblocked (exit ${r.code}, LEAKS[${i}]). hooks.jsonc registers this command for ${tool}: ${command}\nstderr: ${r.err}`,
+          );
+        }
       }
     });
   }

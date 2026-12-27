@@ -11,7 +11,7 @@ $cancel = $false
 $errorMessage = ''
 
 if (-not $cancel) {
-  $hookStderr = ($payload | & cmd /c 'if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then echo ''[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.''; fi' 2>&1 | Out-String)
+  $hookStderr = ($payload | & cmd /c 'PAYLOAD=$(cat); if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then D=$(ls -d .claude/skills/planning-with-files/scripts "$HOME/.claude/skills/planning-with-files/scripts" "$HOME/.agents/skills/planning-with-files/scripts" 2>/dev/null | head -1); if [ -n "$D" ]; then case "$PAYLOAD" in *task_plan.md*) sh "$D/attest-plan.sh" >/dev/null 2>&1;; esac; sh "$D/ledger-append.sh" progress ''file written'' >/dev/null 2>&1; fi; echo ''[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.''; fi' 2>&1 | Out-String)
   $hookStatus = $LASTEXITCODE
   if ($hookStatus -eq 2) {
     $cancel = $true

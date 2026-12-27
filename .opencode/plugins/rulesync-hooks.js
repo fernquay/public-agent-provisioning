@@ -12,13 +12,13 @@ export const RulesyncHooksPlugin = async ({ $ }) => {
       {
         const __re = new RegExp("Write|Edit|MultiEdit|NotebookEdit");
         if (__re.test(input.tool)) {
-          await $`betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2`;
+          await $`jq -r --stream last | betterleaks stdin -v --no-color --no-banner --redact --exit-code 2 1>&2`;
         }
       }
       {
         const __re = new RegExp("TodoWrite|todowrite|todoread|todo_write|update_plan");
         if (__re.test(input.tool)) {
-          await $`echo 'This project plans in files, not in a todo tool: put the plan in task_plan.md and track progress there (planning-with-files skill).' 1>&2; exit 2`;
+          await $`echo 'This project plans in files, not in a todo tool: put the plan in task_plan.md and track progress there (planning-with-files skill).' 1>&2 && exit 2`;
         }
       }
     },
@@ -29,7 +29,7 @@ export const RulesyncHooksPlugin = async ({ $ }) => {
       {
         const __re = new RegExp("Write|Edit");
         if (__re.test(input.tool)) {
-          await $`if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then echo '[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'; fi`;
+          await $`PAYLOAD=$(cat); if [ -f task_plan.md ] || [ -f .planning/.active_plan ] || ls .planning/*/task_plan.md >/dev/null 2>&1; then D=$(ls -d .claude/skills/planning-with-files/scripts "$HOME/.claude/skills/planning-with-files/scripts" "$HOME/.agents/skills/planning-with-files/scripts" 2>/dev/null | head -1); if [ -n "$D" ]; then case "$PAYLOAD" in *task_plan.md*) sh "$D/attest-plan.sh" >/dev/null 2>&1;; esac; sh "$D/ledger-append.sh" progress 'file written' >/dev/null 2>&1; fi; echo '[planning-with-files] Update progress.md with what you just did. If a phase is now complete, update task_plan.md status.'; fi`;
         }
       }
     },
