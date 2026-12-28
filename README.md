@@ -144,10 +144,10 @@ The nine agents are Claude Code, OpenAI Codex CLI, Cursor, GitHub Copilot,
 Cline, `opencode`, Grok CLI, Google Antigravity CLI, and anything that reads
 the plain `AGENTS.md` standard.
 
-Editing a generated file by hand is the one banned move. The `--check` mode of
-`rulesync` regenerates in memory, compares, and exits 1 on any change in
-meaning. The pre-push job in `lefthook.yml` runs it after
-`npx rulesync install --frozen`, so an edited community skill is caught too.
+Editing a generated file by hand is the one banned move. The pre-push job in
+`lefthook.yml` runs `npx rulesync install --frozen`, then
+`rulesync generate --check --delete`, which writes and deletes nothing and
+refuses an edited or leftover generated file.
 
 ## The MCP servers
 

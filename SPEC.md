@@ -87,9 +87,9 @@ anything. That
 choice makes hand-editing possible, so a job has to catch it.
 
 The pre-push job in `lefthook.yml` runs `rulesync install --frozen`, so the
-community skills are compared too, and then `rulesync generate --check`, which
-regenerates in memory, compares against what is on disk, and exits 1 on any
-change in meaning. `.gitattributes` forces LF checkouts, because a Windows CRLF
+community skills are compared too, and then `rulesync generate --check --delete`,
+which regenerates in memory, compares against what is on disk, and exits 1 on any
+change in meaning or any leftover file, writing and deleting nothing. `.gitattributes` forces LF checkouts, because a Windows CRLF
 checkout of the community skill files otherwise reads as drift.
 
 ### One source of truth for agent config
@@ -175,7 +175,7 @@ evidence.
 
 | Gap | Why it matters | The maintained fix |
 |---|---|---|
-| `delete: false` in `rulesync.jsonc` | Renaming a rule or a skill leaves the old generated copy on disk, and agents keep reading it | Run `npx rulesync install --frozen && npx rulesync generate --delete` after any rename. Without the install, `--delete` removes every community skill |
+| `delete: false` in `rulesync.jsonc` | Renaming a rule or a skill leaves the old generated copy on disk until the push job refuses it | Run `npx rulesync install --frozen && npx rulesync generate --delete` after any rename. Without the install, `--delete` removes every community skill |
 | The hook scans the whole tool-call payload, `old_string` included | An `Edit` that REMOVES a leaked secret from a file is blocked too, because the secret appears in the payload's `old_string` | Deliberate; safe by default. Add a `betterleaks:allow` comment on the line first, or delete the whole line in an editor rather than through the agent |
 | A push checks links only in the documents it changes (shared checks, `lychee`) | Renaming a file leaves a dead reference in a document nobody touched | `lefthook run audit` lists the dead links of the whole repository |
 | The permission entries in `.rulesync/permissions.jsonc` have no test pair | The agent host enforces them, so nothing in this repository can invoke one and watch it refuse | No maintained runner exists for it. The drift check proves the entries reach every generated file, and the host is what acts on them |
